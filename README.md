@@ -1,0 +1,95 @@
+<p align="center">
+  <img src="assets/enkrateia-logo.png" alt="Enkrateia Logo" width="88" height="88" />
+</p>
+
+<h1 align="center">Enkrateia</h1>
+
+<p align="center">
+  <strong>Tamper-resistant Windows self-control, deep-focus, and dopamine-break enforcement system built on .NET 8.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/.NET-8.0%20LTS-512BD4?style=flat-square&logo=dotnet" alt=".NET 8" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows" alt="Windows" />
+  <img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Tests-88%2F88%20Passing-22C55E?style=flat-square" alt="88/88 Tests" />
+  <img src="https://img.shields.io/badge/Version-v3.0.0-6366F1?style=flat-square" alt="v3.0.0" />
+</p>
+
+---
+
+**Enkrateia** (*ἐγκράτεια* — self-mastery) is a personal, privileged Windows background service (`LocalSystem`) paired with a frameless obsidian desktop UI (`Microsoft.Web.WebView2`) designed to enforce disciplined **Study**, **Work**, and **Timed Gaming** sessions without relying on willpower alone.
+
+## Core Features
+
+- **3-Mode System (`Study` / `Work` / `Timed Gaming`):**
+  - **Study Mode:** Allows Study apps, hard-blocks Games & Social apps/domains, and schedules automatic Dopamine Breaks.
+  - **Work Mode:** Allows Work & Study apps, blocks Games & distractions, and tracks **Work Time** separately from **Study Time**.
+  - **Timed Gaming Mode:** Unlocks games for a strict pre-committed budget (while keeping the 24/7 Permanent Blocklist active), displays the 5-minute corner HUD warning, and enforces Hard Cut at `00:00`.
+- **Wake-Up / Post-Inactivity Intentionality Gate:** Detects PC dormancy (`15m / 30m / 45m / 60m`) plus Windows Sleep/Resume and Lock/Unlock in `IDLE`. On the first mouse move or keystroke back, displays a full-screen always-on-top mode selector (`Study`, `Work`, `Timed Gaming`, or a strictly capped `15m–90m` temporary skip that re-prompts if still `IDLE`).
+- **Cryptographic 10-Minute Rotating Lockout:** Uses CSPRNG passcodes, **AES-256-GCM** encrypted state, salted **SHA-256** verification, and **monotonic clock protection** (`Environment.TickCount64` + DPAPI-sealed checkpoints) so changing the Windows clock or rebooting mid-session cannot bypass or shorten active blocks.
+- **Dynamic Service Hardening & Session-1 UI Watchdog:** Strips `BUILTIN\Administrators` Stop/Pause/Delete rights on `EnkrateiaService` during `STUDY_LOCKED` (auto-restored in `IDLE`/`DOPAMINE_BREAK`), protects `C:\ProgramData\Enkrateia\` with `SYSTEM`-only write ACLs, and relaunches the tray helper automatically if terminated.
+- **Dual-Stack Local DNS Sinkhole (`127.0.0.1:53` & `[::1]:53`):** High-speed in-memory `FrozenSet<string>` sinkhole supporting 150,000+ permanent domains with 4096-byte EDNS0 buffers, TTL response cache, 64-concurrency cap, upstream failover (`1.1.1.1` / `8.8.8.8` / ISP backup), and essential allowlist precedence (`config/allowlist-domains.json`).
+- **VPN-Proof Universal Browser URL Guard:** Dynamically discovers all installed Windows browsers (`StartMenuInternet` + 25+ Chromium/Gecko profiles) and inspects active address bars via Windows UI Automation — closing restricted tabs immediately even over active VPNs or Incognito, **without ever blocking VPNs or proxy extensions**.
+- **Vanguard-Safe Passive Valorant Match Grace Period:** Exclusively for `VALORANT-Win64-Shipping.exe`, uses 100% passive `ShooterGame.log` tailing + `GetExtendedUdpTable` socket heuristics (**zero memory reads, zero DLL injection**). Active matches finish safely (preventing AFK penalties) while immediately terminating Valorant within 5 seconds of returning to the Lobby (45m hard cap). All other games receive the non-focus-stealing `WS_EX_NOACTIVATE` 5-minute floating HUD countdown + `05:00`/`01:00` Audio & Toast fallback → Hard Cut.
+- **Usage & Activity Analytics:** Passive 1-second foreground screen-time tracker (pauses after 3m AFK) with Today / 7d / 30d KPIs (Study, Work, Gaming, Social), stacked daily trend chart, and automatic detection of newly installed games & apps.
+- **Scheduled Self-Cleanup, Anytime Self-Heal & 1-Click Updates:** Monthly (configurable) `IDLE`-only SQLite/WAL/log/DNS maintenance, an **Anytime** zero-bypass **Self-Heal & Diagnostics** tool, and a zero-config **1-Click GitHub Releases Updater** that replaces only `C:\Program Files\Enkrateia\` binaries while 100% preserving `C:\ProgramData\Enkrateia\`.
+
+---
+
+## Architecture (Linux-Ready Core)
+
+```text
+Enkrateia.sln
+├── src/
+│   ├── Enkrateia.Core/              # 100% OS-agnostic state machine, crypto lockout, parser, SQLite, updater
+│   ├── Enkrateia.Platform.Windows/  # Dual-stack DNS sinkhole, hosts/IFEO/WMI, Firewall/DoH, Valorant detector, TamperGuard
+│   ├── Enkrateia.Service/           # Privileged LocalSystem Windows Service (Single Source of Truth + Named Pipe IPC)
+│   ├── Enkrateia.BlockedStub/       # Lightweight IFEO target displaying clean focus-mode block notice
+│   └── Enkrateia.UI/                # Frameless WebView2 obsidian UI + Tray + 5m HUD + BrowserUrlGuard + UsageTracker
+├── blocklists/permanent/            # Drop .txt / .csv / .list domain files here for 24/7 OS-level blocking
+├── config/                          # valorant-patterns.json & allowlist-domains.json
+├── scripts/                         # install-enkrateia.ps1, update-enkrateia.ps1, uninstall-cleanup.ps1
+└── tests/Enkrateia.Tests/           # 88 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
+```
+
+---
+
+## Quick Install & Usage
+
+### Prerequisites
+- Windows 10/11 (x64)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (for building from source)
+- Microsoft Edge WebView2 Runtime (pre-installed on Windows 11)
+
+### Install (Run PowerShell as Administrator)
+```powershell
+git clone https://github.com/Sarcastic-0/Enkrateia.git
+cd Enkrateia
+powershell -ExecutionPolicy Bypass -File .\scripts\install-enkrateia.ps1
+```
+
+This publishes binaries to `C:\Program Files\Enkrateia\`, deploys `blocklists/permanent/` and `config/` to `C:\ProgramData\Enkrateia\` with `SYSTEM`-only write ACLs, registers & starts `EnkrateiaService`, and launches the dashboard.
+
+### Adding 24/7 Permanent Blocklists
+Drop any `.txt`, `.csv`, or `.list` domain files (plain domains or hosts-formatted `0.0.0.0 example.com`) into `blocklists/permanent/` (or `C:\ProgramData\Enkrateia\blocklists\permanent\` in `IDLE`), then click **Reload Lists** in **Categories & Lists → Permanent 24/7**.
+
+### Clean Uninstall & Full OS Restoration (Run PowerShell as Administrator)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-cleanup.ps1
+```
+Safely stops/removes `EnkrateiaService`, restores Windows adapter IPv4 & IPv6 DNS settings from `original-dns-backup.json`, removes all `EnkrateiaManaged` IFEO registry keys, cleans managed `hosts` sections, removes browser DoH/URLBlocklist policies, and flushes DNS.
+
+### Build & Run Tests
+```powershell
+dotnet build Enkrateia.sln -c Release
+dotnet test tests\Enkrateia.Tests\Enkrateia.Tests.csproj -c Release
+```
+
+---
+
+## Recommended GitHub Topics
+`dotnet8` `csharp` `windows-service` `self-control` `productivity` `focus-timer` `dns-sinkhole` `webview2` `wpf` `digital-wellbeing` `pomodoro` `valorant`
+
+## License
+MIT — see [LICENSE](LICENSE).

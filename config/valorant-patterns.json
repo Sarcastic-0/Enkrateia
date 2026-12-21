@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "description": "Passive read-only regex patterns for Riot Valorant ShooterGame.log state transitions. Never reads game memory.",
+  "logRelativePath": "VALORANT\\Saved\\Logs\\ShooterGame.log",
+  "inMatchPatterns": [
+    "LogGameState: Match State Changed from .* to InProgress",
+    "Gameplay started",
+    "Pregame -> Ingame",
+    "MapLoaded.*Pregame",
+    "TransitionToState.*INGAME",
+    "Matchmaking.*MatchFound",
+    "LoadingScreen.*Map:/Game/Maps/(?!Menu|Init|Frontend)"
+  ],
+  "lobbyOrMenuPatterns": [
+    "LogGameState: Match State Changed from .* to (WaitingPostMatch|LeavingMap|Aborted)",
+    "Returning to frontend",
+    "TransitionToState.*MAIN_MENU",
+    "TransitionToState.*LOBBY",
+    "LoadingScreen.*Map:/Game/Maps/(Menu|Frontend|Init)",
+    "OnMatchEnded",
+    "SessionEnd"
+  ],
+  "exitPatterns": [
+    "LogExit: Preparing to exit",
+    "EngineExit"
+  ],
+  "udpHeuristic": {
+    "enabled": true,
+    "activeGameMinRemoteUdpEndpoints": 1,
+    "excludedPorts": [ 53, 123, 1900, 5353, 5355 ]
+  }
+}

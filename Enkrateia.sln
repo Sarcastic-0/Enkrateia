@@ -1,0 +1,63 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{9B1A0001-5C41-4A10-8F01-000000000001}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9B1A0002-5C41-4A10-8F01-000000000002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.Core", "src\Enkrateia.Core\Enkrateia.Core.csproj", "{A1000001-5C41-4A10-8F01-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.Platform.Windows", "src\Enkrateia.Platform.Windows\Enkrateia.Platform.Windows.csproj", "{A1000002-5C41-4A10-8F01-222222222222}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.Service", "src\Enkrateia.Service\Enkrateia.Service.csproj", "{A1000003-5C41-4A10-8F01-333333333333}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.BlockedStub", "src\Enkrateia.BlockedStub\Enkrateia.BlockedStub.csproj", "{A1000004-5C41-4A10-8F01-444444444444}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.UI", "src\Enkrateia.UI\Enkrateia.UI.csproj", "{A1000005-5C41-4A10-8F01-555555555555}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enkrateia.Tests", "tests\Enkrateia.Tests\Enkrateia.Tests.csproj", "{A1000006-5C41-4A10-8F01-666666666666}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1000001-5C41-4A10-8F01-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000001-5C41-4A10-8F01-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000001-5C41-4A10-8F01-111111111111}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000001-5C41-4A10-8F01-111111111111}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000002-5C41-4A10-8F01-222222222222}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000002-5C41-4A10-8F01-222222222222}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000002-5C41-4A10-8F01-222222222222}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000002-5C41-4A10-8F01-222222222222}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000003-5C41-4A10-8F01-333333333333}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000003-5C41-4A10-8F01-333333333333}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000003-5C41-4A10-8F01-333333333333}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000003-5C41-4A10-8F01-333333333333}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000004-5C41-4A10-8F01-444444444444}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000004-5C41-4A10-8F01-444444444444}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000004-5C41-4A10-8F01-444444444444}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000004-5C41-4A10-8F01-444444444444}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000005-5C41-4A10-8F01-555555555555}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000005-5C41-4A10-8F01-555555555555}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000005-5C41-4A10-8F01-555555555555}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000005-5C41-4A10-8F01-555555555555}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1000006-5C41-4A10-8F01-666666666666}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1000006-5C41-4A10-8F01-666666666666}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1000006-5C41-4A10-8F01-666666666666}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1000006-5C41-4A10-8F01-666666666666}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A1000001-5C41-4A10-8F01-111111111111} = {9B1A0001-5C41-4A10-8F01-000000000001}
+		{A1000002-5C41-4A10-8F01-222222222222} = {9B1A0001-5C41-4A10-8F01-000000000001}
+		{A1000003-5C41-4A10-8F01-333333333333} = {9B1A0001-5C41-4A10-8F01-000000000001}
+		{A1000004-5C41-4A10-8F01-444444444444} = {9B1A0001-5C41-4A10-8F01-000000000001}
+		{A1000005-5C41-4A10-8F01-555555555555} = {9B1A0001-5C41-4A10-8F01-000000000001}
+		{A1000006-5C41-4A10-8F01-666666666666} = {9B1A0002-5C41-4A10-8F01-000000000002}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enkrateia</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Frameless Top Bar -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-drag" id="topbarDrag">
+        <div class="topbar-brand">
+          <img src="enkrateia-logo.png" alt="Enkrateia" class="topbar-logo" />
+          <span class="topbar-title">Enkrateia</span>
+          <span class="topbar-sep">/</span>
+          <span class="topbar-route" id="topbarRoute">Dashboard</span>
+        </div>
+      </div>
+      <div class="window-controls">
+        <button class="win-btn" id="btnWinMin" title="Minimize">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="3" y1="8.5" x2="13" y2="8.5" /></svg>
+        </button>
+        <button class="win-btn" id="btnWinMax" title="Maximize">
+          <svg id="iconWinMax" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="9" height="9" rx="1.2" /></svg>
+        </button>
+        <button class="win-btn win-btn-close" id="btnWinClose" title="Minimize to System Tray">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Obsidian Sidebar -->
+      <aside class="sidebar">
+        <nav class="nav-list">
+          <button class="nav-item active" data-view="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span>Dashboard</span>
+          </button>
+
+          <button class="nav-item" data-view="builder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            <span>Session Builder</span>
+          </button>
+
+          <button class="nav-item" data-view="usage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Usage &amp; Activity</span>
+          </button>
+
+          <button class="nav-item" data-view="categories">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Categories &amp; Lists</span>
+            <span class="nav-badge hidden" id="navPendingBadge">0</span>
+          </button>
+
+          <button class="nav-item" data-view="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings &amp; Cleanup</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="status-card">
+            <div class="status-row">
+              <span class="status-dot" id="serviceDot"></span>
+              <span class="status-label" id="serviceStatusText">Connecting...</span>
+            </div>
+            <div class="status-sub" id="browserGuardSidebarText">Browser Guard: initializing...</div>
+          </div>
+
+          <button class="sidebar-action" id="btnOpenWizard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+            <span>First-Run Setup Wizard</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Viewport -->
+      <main class="main-content">
+
+        <!-- ==================== VIEW 1: LIVE DASHBOARD ==================== -->
+        <section class="view active" id="view-dashboard">
+          <div class="hero-card">
+            <div class="hero-top">
+              <div class="pill-group">
+                <span class="mode-pill mode-idle" id="dashModePill">IDLE</span>
+                <span class="state-pill" id="dashStatePill">STANDBY</span>
+              </div>
+              <div class="lock-pill" id="dashLockPill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span id="dashLockText">Unlocked (IDLE) — Ready to configure</span>
+              </div>
+            </div>
+
+            <div class="hero-timer-row">
+              <div>
+                <div class="hero-timer mono" id="dashPrimaryTimer">00:00:00</div>
+                <div class="hero-subtitle" id="dashSubtitle">Permanent 24/7 Nuclear Blocklist remains strictly enforced at the OS level.</div>
+              </div>
+              <button class="btn btn-primary btn-lg" id="btnQuickBuild">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Build Session</span>
+              </button>
+            </div>
+
+            <div class="timeline-section">
+              <div class="timeline-header">
+                <span class="section-eyebrow">SESSION TIMELINE</span>
+                <span class="timeline-meta" id="dashTimelineMeta">No active schedule</span>
+              </div>
+              <div class="timeline-bar" id="dashTimelineBar">
+                <div class="timeline-empty">Start a Study, Work, or Timed Gaming session to view live block progression</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-icon icon-indigo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </div>
+                <div>
+                  <div class="card-eyebrow">24/7 NUCLEAR SHIELD</div>
+                  <div class="card-metric mono" id="dashPermCount">0 domains</div>
+                </div>
+              </div>
+              <p class="card-desc" id="dashSinkholeText">Local DNS Sinkhole (IPv4 + IPv6) + VPN-Proof Browser URL Guard.</p>
+              <div class="card-foot" id="dashBrowserGuardDetail">Universal Browser Guard active.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-icon icon-emerald">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+                </div>
+                <div>
+                  <div class="card-eyebrow">VALORANT VANGUARD-SAFE GRACE</div>
+                  <div class="card-metric" id="dashValorantState">Passive Standby</div>
+                </div>
+              </div>
+              <p class="card-desc">100% passive log + UDP detection (zero memory reads). Active matches finish safely; lobby closes within 5s.</p>
+              <div class="card-foot" id="dashValorantFoot">All other games use the 5-minute floating HUD countdown → Hard Cut.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: 3-MODE SESSION BUILDER ==================== -->
+        <section class="view" id="view-builder">
+          <div class="view-header">
+            <div>
+              <h1>Session Builder</h1>
+              <p class="view-sub">Choose your operating mode, dial in your duration, and fine-tune any block on the live timeline.</p>
+            </div>
+          </div>
+
+          <div class="locked-banner hidden" id="builderLockedBanner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Session locked with AES-256 / SHA-256 rotating protection. Configuration unlocks automatically at 00:00:00.</span>
+          </div>
+
+          <div id="builderFormArea">
+            <!-- Step 1: 3-Mode Selector -->
+            <div class="step-label">1. SELECT MODE</div>
+            <div class="mode-grid">
+              <button class="mode-card active" data-mode="study" id="modeCardStudy">
+                <div class="mode-card-top">
+                  <div class="mode-icon icon-indigo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  </div>
+                  <span class="mode-check"></span>
+                </div>
+                <div class="mode-card-title">Study Mode</div>
+                <div class="mode-card-desc">Allows Study apps, blocks Games &amp; Social, supports scheduled Dopamine Breaks.</div>
+              </button>
+
+              <button class="mode-card" data-mode="work" id="modeCardWork">
+                <div class="mode-card-top">
+                  <div class="mode-icon icon-sky">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                  </div>
+                  <span class="mode-check"></span>
+                </div>
+                <div class="mode-card-title">Work Mode</div>
+                <div class="mode-card-desc">Allows Work &amp; Study apps, tracks Work Time separately, blocks Games &amp; distractions.</div>
+              </button>
+
+              <button class="mode-card" data-mode="gaming" id="modeCardGaming">
+                <div class="mode-card-top">
+                  <div class="mode-icon icon-amber">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>
+                  </div>
+                  <span class="mode-check"></span>
+                </div>
+                <div class="mode-card-title">Timed Gaming</div>
+                <div class="mode-card-desc">Unlocks Games for an exact budget (24/7 Nuclear stays on), then 5m HUD → Hard Cut.</div>
+              </button>
+            </div>
+
+            <!-- Step 2: Effortless Duration & Break Controls -->
+            <div class="card builder-controls-card">
+              <div class="step-label">2. DURATION &amp; BREAKS</div>
+
+              <div class="slider-header">
+                <span class="control-label" id="sliderDurationLabel">Total Focus Duration</span>
+                <span class="slider-value mono" id="sliderDurationValue">4h 00m</span>
+              </div>
+
+              <input type="range" id="durationSlider" min="15" max="480" step="15" value="240" class="obsidian-slider" />
+
+              <div class="chip-row" id="durationChips">
+                <button class="chip" data-mins="30">30m</button>
+                <button class="chip" data-mins="60">1h</button>
+                <button class="chip" data-mins="120">2h</button>
+                <button class="chip active" data-mins="240">4h</button>
+                <button class="chip" data-mins="360">6h</button>
+                <button class="chip" data-mins="480">8h</button>
+              </div>
+
+              <div class="breaks-controls-grid" id="breaksControlsRow">
+                <div>
+                  <div class="control-label">Dopamine Breaks</div>
+                  <div class="pill-selector" id="breakCountPills">
+                    <button class="pill-opt" data-val="0">0</button>
+                    <button class="pill-opt" data-val="1">1</button>
+                    <button class="pill-opt active" data-val="2">2</button>
+                    <button class="pill-opt" data-val="3">3</button>
+                    <button class="pill-opt" data-val="4">4</button>
+                    <button class="pill-opt" data-val="5">5</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="control-label">Break Duration</div>
+                  <div class="pill-selector" id="breakDurPills">
+                    <button class="pill-opt" data-val="10">10m</button>
+                    <button class="pill-opt active" data-val="15">15m</button>
+                    <button class="pill-opt" data-val="20">20m</button>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="control-label">Valorant Grace Cap</div>
+                  <div class="inline-input-group">
+                    <input type="number" id="valorantGraceInput" class="input-sm mono" min="5" max="120" value="45" />
+                    <span class="input-unit">min max</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3: Interactive Visual Timeline -->
+            <div class="card">
+              <div class="timeline-card-head">
+                <div>
+                  <div class="step-label" style="margin-bottom:4px">3. INTERACTIVE TIMELINE</div>
+                  <div class="timeline-summary-line mono" id="builderSummaryHeadline">Total: 4h 30m • 3 Study • 2 Breaks</div>
+                </div>
+                <div class="timeline-add-btns" id="builderAddButtons">
+                  <button class="btn btn-ghost btn-sm" id="btnAddFocusBlock">+ Focus Block</button>
+                  <button class="btn btn-ghost btn-sm" id="btnAddBreakBlock">+ Break</button>
+                </div>
+              </div>
+
+              <div class="interactive-timeline" id="builderTimelinePills"></div>
+              <div class="timeline-hint">Click any block pill above to fine-tune its exact minutes, reorder, or remove it.</div>
+
+              <!-- Inline Popover Editor (revealed when a pill is clicked) -->
+              <div class="block-popover hidden" id="blockPopover">
+                <div class="popover-left">
+                  <span class="popover-badge" id="popoverBadge">STUDY BLOCK #1</span>
+                  <div class="popover-stepper">
+                    <button class="btn btn-ghost btn-xs" id="popMinus15">-15m</button>
+                    <button class="btn btn-ghost btn-xs" id="popMinus5">-5m</button>
+                    <input type="number" id="popMinutesInput" class="input-xs mono" min="1" max="480" />
+                    <span class="input-unit">m</span>
+                    <button class="btn btn-ghost btn-xs" id="popPlus5">+5m</button>
+                    <button class="btn btn-ghost btn-xs" id="popPlus15">+15m</button>
+                  </div>
+                </div>
+                <div class="popover-right">
+                  <button class="btn btn-ghost btn-xs" id="popMoveLeft" title="Move Left">←</button>
+                  <button class="btn btn-ghost btn-xs" id="popMoveRight" title="Move Right">→</button>
+                  <button class="btn btn-danger-ghost btn-xs" id="popRemove" title="Remove Block">Remove</button>
+                  <button class="btn btn-ghost btn-xs" id="popClose">Done</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary CTA -->
+            <div class="builder-cta-bar">
+              <div class="cta-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span>AES-256 / SHA-256 rotating lock engages immediately and survives PC reboots.</span>
+              </div>
+              <button class="btn btn-primary btn-lg" id="btnStartSession">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span>Lock In &amp; Start Session</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: USAGE & ACTIVITY ==================== -->
+        <section class="view" id="view-usage">
+          <div class="view-header">
+            <div>
+              <h1>Usage &amp; Activity</h1>
+              <p class="view-sub">100% passive foreground screen-time analytics (AFK paused after 3m idle, zero game memory reads).</p>
+            </div>
+            <div class="header-actions">
+              <div class="segmented" id="usagePeriodTabs">
+                <button class="seg-btn active" data-days="1">Today</button>
+                <button class="seg-btn" data-days="7">7 Days</button>
+                <button class="seg-btn" data-days="30">30 Days</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshUsage">Refresh</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">TOTAL ACTIVE</span>
+              <span class="kpi-val mono" id="kpiTotal">0h 00m</span>
+            </div>
+            <div class="kpi-card kpi-indigo">
+              <span class="kpi-label">STUDY TIME</span>
+              <span class="kpi-val mono" id="kpiStudy">0h 00m</span>
+            </div>
+            <div class="kpi-card kpi-sky">
+              <span class="kpi-label">WORK TIME</span>
+              <span class="kpi-val mono" id="kpiWork">0h 00m</span>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <span class="kpi-label">GAMING TIME</span>
+              <span class="kpi-val mono" id="kpiGames">0h 00m</span>
+            </div>
+            <div class="kpi-card kpi-rose">
+              <span class="kpi-label">SOCIAL TIME</span>
+              <span class="kpi-val mono" id="kpiSocial">0h 00m</span>
+            </div>
+            <div class="kpi-card kpi-emerald">
+              <span class="kpi-label">COMPLETED SESSIONS</span>
+              <span class="kpi-val mono" id="kpiSessions">0</span>
+            </div>
+            <div class="kpi-card kpi-rose">
+              <span class="kpi-label">BLOCKED ATTEMPTS</span>
+              <span class="kpi-val mono" id="kpiBlocked">0</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="chart-header">
+              <span class="card-title">Daily Category Breakdown</span>
+              <div class="chart-legend">
+                <span><i class="dot dot-indigo"></i>Study</span>
+                <span><i class="dot dot-sky"></i>Work</span>
+                <span><i class="dot dot-amber"></i>Games</span>
+                <span><i class="dot dot-rose"></i>Social</span>
+                <span><i class="dot dot-zinc"></i>Other</span>
+              </div>
+            </div>
+            <div class="bar-chart" id="usageBarChart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:14px">Top Used Applications</div>
+            <div class="top-apps-list" id="usageTopApps"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: CATEGORIES & 24/7 LISTS ==================== -->
+        <section class="view" id="view-categories">
+          <div class="view-header">
+            <div>
+              <h1>Categories &amp; 24/7 Lists</h1>
+              <p class="view-sub">Manage Study, Work, Games, Social &amp; Entertainment rules, and your 24/7 permanent domain lists.</p>
+            </div>
+          </div>
+
+          <div class="locked-banner hidden" id="categoriesLockedBanner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Read-Only Mode: Categories and blocklists are strictly locked until the active session completes.</span>
+          </div>
+
+          <div class="pill-tabs" id="categoryTabs">
+            <button class="pill-tab active" data-tab="study">Study Apps</button>
+            <button class="pill-tab" data-tab="work">Work Apps</button>
+            <button class="pill-tab" data-tab="games">Games</button>
+            <button class="pill-tab" data-tab="social">Social &amp; Sites</button>
+            <button class="pill-tab" data-tab="permanent">Permanent 24/7</button>
+            <button class="pill-tab" data-tab="pending">Newly Detected <span class="tab-count hidden" id="tabPendingCount">0</span></button>
+          </div>
+
+          <div class="card" id="categoryTabContent"></div>
+        </section>
+
+        <!-- ==================== VIEW 5: SETTINGS & CLEANUP ==================== -->
+        <section class="view" id="view-settings">
+          <div class="view-header">
+            <div>
+              <h1>Settings &amp; Maintenance</h1>
+              <p class="view-sub">Configure scheduled self-cleanup, run anytime zero-bypass diagnostics, and check GitHub releases.</p>
+            </div>
+          </div>
+
+          <div class="locked-banner hidden" id="settingsLockedBanner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Read-Only Mode: Cleanup schedule and updates are IDLE-only. Self-Heal &amp; Diagnostics remains available anytime (zero bypass).</span>
+          </div>
+
+          <!-- Card 1: Scheduled Self-Cleanup -->
+          <div class="card" id="maintenanceCard">
+            <div class="card-row-head">
+              <div>
+                <div class="card-title">Automatic Self-Cleanup Schedule</div>
+                <div class="card-sub">Prunes old logs/events, compacts SQLite WAL, sweeps expired DNS cache, and verifies IDLE OS hygiene.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnRunCleanup">Run Cleanup Now</button>
+            </div>
+
+            <div class="radio-grid" id="maintRadioGroup">
+              <label class="radio-card" data-days="1">
+                <input type="radio" name="maintInterval" value="1" />
+                <span class="radio-dot"></span>
+                <span>Every 24 Hours</span>
+              </label>
+              <label class="radio-card" data-days="7">
+                <input type="radio" name="maintInterval" value="7" />
+                <span class="radio-dot"></span>
+                <span>Every 7 Days</span>
+              </label>
+              <label class="radio-card" data-days="14">
+                <input type="radio" name="maintInterval" value="14" />
+                <span class="radio-dot"></span>
+                <span>Every 14 Days</span>
+              </label>
+              <label class="radio-card radio-recommended" data-days="30">
+                <input type="radio" name="maintInterval" value="30" checked />
+                <span class="radio-dot"></span>
+                <span>Every 30 Days — Monthly</span>
+                <span class="badge-indigo">RECOMMENDED</span>
+              </label>
+              <label class="radio-card" data-days="0">
+                <input type="radio" name="maintInterval" value="0" />
+                <span class="radio-dot"></span>
+                <span>Manual Only (Off)</span>
+              </label>
+            </div>
+
+            <div class="meta-strip">
+              <div class="meta-box">
+                <span class="meta-label">LAST CLEANUP</span>
+                <span class="meta-val mono" id="maintLastRun">Never</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">NEXT SCHEDULED</span>
+                <span class="meta-val mono" id="maintNextRun">Calculating...</span>
+              </div>
+              <div class="meta-box meta-box-wide">
+                <span class="meta-label">LAST SUMMARY</span>
+                <span class="meta-val" id="maintSummary">No maintenance run recorded yet.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Wake-Up / Post-Inactivity Intentionality Gate -->
+          <div class="card" id="wakeUpGateCard">
+            <div class="card-row-head">
+              <div>
+                <div class="card-title">Wake-Up Intent Gate (Post-Inactivity Prompt)</div>
+                <div class="card-sub">When returning to an IDLE PC after inactivity or Sleep/Unlock, prompts you to pick Study, Work, Timed Gaming, or a capped Skip (15m–90m). Never interrupts active sessions.</div>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnPreviewWakeUpGate">Preview Gate</button>
+            </div>
+
+            <div class="control-label">Inactivity Dormancy Threshold</div>
+            <div class="pill-selector" id="wakeUpThresholdPills">
+              <button class="pill-opt" data-mins="0">Off</button>
+              <button class="pill-opt" data-mins="15">15m</button>
+              <button class="pill-opt" data-mins="30">30m</button>
+              <button class="pill-opt active" data-mins="45">45m</button>
+              <button class="pill-opt" data-mins="60">60m</button>
+            </div>
+          </div>
+
+          <!-- Card 3: Anytime Self-Heal & Diagnostics -->
+          <div class="card card-accent-emerald">
+            <div class="card-row-head">
+              <div>
+                <div class="title-with-badge">
+                  <span class="card-title">Self-Heal &amp; Diagnostics</span>
+                  <span class="badge-emerald">AVAILABLE ANYTIME</span>
+                </div>
+                <div class="card-sub">Verifies &amp; repairs dual-stack DNS Sinkhole (IPv4 + IPv6), upstream failover, adapter bindings, SQLite WAL, and hosts/IFEO integrity without weakening active locks.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnRunSelfHeal">Run Self-Heal</button>
+            </div>
+
+            <div class="diag-summary" id="diagSummaryText">Click "Run Self-Heal" anytime to inspect and repair service &amp; network health.</div>
+            <div class="diag-list" id="diagChecksList"></div>
+          </div>
+
+          <!-- Card 4: Zero-Config 1-Click App Updates -->
+          <div class="card" id="updaterCard">
+            <div class="card-row-head">
+              <div>
+                <div class="title-with-badge">
+                  <span class="card-title">App Updates</span>
+                  <span class="badge-indigo mono" id="appVersionBadge">v3.0.0</span>
+                </div>
+                <div class="card-sub">In-place upgrades replace only binaries in <code>C:\Program Files\Enkrateia\</code> and 100% preserve <code>C:\ProgramData\Enkrateia\</code> (SQLite DB, usage analytics, and 24/7 blocklists).</div>
+              </div>
+              <div class="rule-actions">
+                <button class="btn btn-primary btn-sm" id="btnCheckUpdates">Check for Updates</button>
+                <button class="btn btn-primary btn-sm hidden" id="btnDownloadInstallUpdate">Download &amp; Install Update</button>
+              </div>
+            </div>
+
+            <div class="update-status-row">
+              <span class="update-status" id="updateStatusText">Enkrateia v3.0.0 installed. Click "Check for Updates" in IDLE to check GitHub Releases.</span>
+              <button class="btn btn-ghost btn-xs hidden" id="btnOpenRelease">Release Notes →</button>
+            </div>
+
+            <div class="update-progress-wrap hidden" id="updateProgressWrap">
+              <div class="update-progress-track">
+                <div class="update-progress-fill" id="updateProgressFill" style="width:0%"></div>
+              </div>
+              <div class="update-progress-label" id="updateProgressLabel">Preparing download...</div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card">
+      <div class="modal-title" id="confirmTitle">Confirm Lock-In</div>
+      <div class="modal-body" id="confirmBody"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="confirmCancel">Cancel</button>
+        <button class="btn btn-primary" id="confirmOk">Lock In &amp; Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div class="toast hidden" id="toastBanner"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

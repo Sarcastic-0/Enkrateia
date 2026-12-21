@@ -1,0 +1,33 @@
+# .NET / Visual Studio / Rider build artifacts
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+BenchmarkDotNet.Artifacts/
+
+# Local SDK / NuGet caches & publish/release outputs
+.dotnet/
+.nuget/
+release/
+publish/
+artifacts/
+
+# Runtime state, SQLite databases, logs & DPAPI keys (never commit user state)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+*.tmp
+*.dpapi
+original-dns-backup.json
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store

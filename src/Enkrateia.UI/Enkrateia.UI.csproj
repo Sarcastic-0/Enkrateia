@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Enkrateia.UI</RootNamespace>
+    <AssemblyName>Enkrateia.UI</AssemblyName>
+    <ApplicationIcon>..\..\assets\enkrateia.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\enkrateia.ico" Link="Assets\enkrateia.ico" />
+    <Resource Include="..\..\assets\enkrateia-logo.png" Link="Assets\enkrateia-logo.png" />
+    <Content Include="..\..\assets\enkrateia.ico" Link="enkrateia.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\assets\enkrateia-logo.png" Link="WebUI\enkrateia-logo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebUI\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Enkrateia.Core\Enkrateia.Core.csproj" />
+  </ItemGroup>
+</Project>

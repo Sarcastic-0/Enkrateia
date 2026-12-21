@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Enkrateia.BlockedStub</RootNamespace>
+    <AssemblyName>Enkrateia.BlockedStub</AssemblyName>
+    <ApplicationIcon>..\..\assets\enkrateia.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\enkrateia.ico" Link="Assets\enkrateia.ico" />
+    <Resource Include="..\..\assets\enkrateia-logo.png" Link="Assets\enkrateia-logo.png" />
+  </ItemGroup>
+</Project>

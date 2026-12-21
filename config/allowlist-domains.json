@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "description": "Essential study, AI, Google/Gemini, and developer domains that ALWAYS take precedence over permanent blocklists (e.g., stevenblack-permanent.txt) so normal HTTPS services never break.",
+  "domains": [
+    "google.com",
+    "gemini.google.com",
+    "googleapis.com",
+    "gstatic.com",
+    "accounts.google.com",
+    "googleusercontent.com",
+    "gvt1.com",
+    "gvt2.com",
+    "ggpht.com",
+    "github.com",
+    "githubusercontent.com",
+    "githubassets.com",
+    "microsoft.com",
+    "live.com",
+    "msftconnecttest.com",
+    "windowsupdate.com",
+    "cloudflare.com",
+    "stackoverflow.com",
+    "openai.com",
+    "chatgpt.com",
+    "claude.ai",
+    "anthropic.com",
+    "npmjs.org",
+    "nuget.org",
+    "pypi.org",
+    "wikipedia.org"
+  ]
+}
