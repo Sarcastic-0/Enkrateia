@@ -18,7 +18,26 @@
 
 ---
 
-**Enkrateia** (*ἐγκράτεια* — self-mastery) is a personal, privileged Windows background service (`LocalSystem`) paired with a frameless obsidian desktop UI (`Microsoft.Web.WebView2`) designed to enforce disciplined **Study**, **Work**, and **Timed Gaming** sessions without relying on willpower alone.
+**Enkrateia** (*ἐγκράτεια* — self-mastery) is a personal, privileged background enforcement service (`LocalSystem` on Windows / `systemd` on Linux) paired with a frameless obsidian desktop UI (`WebView2` on Windows / `Photino.NET` WebKitGTK on Linux) designed to enforce disciplined **Study**, **Work**, and **Timed Gaming** sessions without relying on willpower alone.
+
+---
+
+## 1-Step Quick Install (Self-Contained — No .NET SDK Required!)
+
+### Windows 10 / 11 (Run PowerShell as Administrator)
+```powershell
+$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.1.0-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
+```
+
+### Linux x64 (Ubuntu / Debian / Kali / Arch / Fedora / openSUSE)
+Auto-installs `webkit2gtk` + `libnotify`, deploys `/opt/enkrateia/`, locks `/var/lib/enkrateia/` (`0700`), and enables `enkrateia.service`:
+```bash
+TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.1.0-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
+```
+
+*(Prefer building from source? See [Build & Install From Source](#quick-install--usage) below.)*
+
+---
 
 ## Core Features
 

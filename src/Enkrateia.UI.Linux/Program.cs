@@ -179,6 +179,54 @@ public static class Program
                 }
                 return new { done = true };
 
+            case "dialog.pickExe":
+                return PickLinuxExecutableDialog();
+
+            case "ipc.addAppRule":
+            {
+                string tierStr = payload.GetProperty("tier").GetString() ?? "study";
+                AppCategoryTier tier = tierStr.ToLowerInvariant() switch
+                {
+                    "work" or "workwhitelist" => AppCategoryTier.WorkWhitelist,
+                    "game" or "games" => AppCategoryTier.Game,
+                    "social" or "socialentertainment" => AppCategoryTier.SocialEntertainment,
+                    _ => AppCategoryTier.StudyWhitelist
+                };
+                string displayName = payload.GetProperty("displayName").GetString() ?? string.Empty;
+                string exeName = payload.GetProperty("executableName").GetString() ?? string.Empty;
+                string? exePath = payload.TryGetProperty("executablePath", out JsonElement ep) ? ep.GetString() : null;
+                IpcResponseEnvelope r = await IpcClient.SendAsync(new IpcRequestEnvelope(
+                    IpcCommandType.UpsertAppRule,
+                    AppRuleToUpsert: new UpsertAppRuleRequest(tier, displayName, exeName, exePath))).ConfigureAwait(false);
+                if (!r.Success) throw new InvalidOperationException(r.ErrorMessage ?? "Failed to add app rule.");
+                return new { appRules = r.AppRules ?? [] };
+            }
+
+            case "ipc.classifyPendingApp":
+            {
+                long knownAppId = payload.GetProperty("knownAppId").GetInt64();
+                bool ignore = payload.TryGetProperty("ignore", out JsonElement ig) && ig.GetBoolean();
+                AppCategoryTier? tier = ignore ? null : (payload.GetProperty("targetTier").GetString() ?? "").ToLowerInvariant() switch
+                {
+                    "work" or "workwhitelist" => AppCategoryTier.WorkWhitelist,
+                    "game" or "games" => AppCategoryTier.Game,
+                    "social" or "socialentertainment" => AppCategoryTier.SocialEntertainment,
+                    _ => AppCategoryTier.StudyWhitelist
+                };
+                IpcResponseEnvelope r = await IpcClient.SendAsync(new IpcRequestEnvelope(
+                    IpcCommandType.ClassifyPendingApp,
+                    ClassifyPendingApp: new ClassifyPendingAppRequest(knownAppId, tier, ignore))).ConfigureAwait(false);
+                if (!r.Success) throw new InvalidOperationException(r.ErrorMessage ?? "Could not classify app.");
+                return new { pendingNewApps = r.PendingNewApps ?? [], appRules = r.AppRules ?? [] };
+            }
+
+            case "ipc.scanNewInstalls":
+            {
+                IpcResponseEnvelope r = await IpcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.ScanNewInstallsNow), 8000).ConfigureAwait(false);
+                if (!r.Success) throw new InvalidOperationException(r.ErrorMessage ?? "Scan failed.");
+                return new { pendingNewApps = r.PendingNewApps ?? [], appRules = r.AppRules ?? [] };
+            }
+
             case "ipc.getStatus":
                 return BuildStatePayload();
 
@@ -342,6 +390,38 @@ public static class Program
         }
         catch
         {
+        }
+    }
+
+    private static object PickLinuxExecutableDialog()
+    {
+        string? picked = TryRunFilePicker("zenity", "--file-selection", "--title=Select Application Executable")
+                         ?? TryRunFilePicker("kdialog", "--getopenfilename", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        if (string.IsNullOrWhiteSpace(picked) || !File.Exists(picked))
+        {
+            return new { cancelled = true };
+        }
+
+        string exeName = Path.GetFileName(picked);
+        string displayName = Path.GetFileNameWithoutExtension(picked);
+        return new { cancelled = false, displayName, executableName = exeName, executablePath = picked };
+    }
+
+    private static string? TryRunFilePicker(string command, params string[] args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo { FileName = command, RedirectStandardOutput = true, UseShellExecute = false };
+            foreach (string a in args) psi.ArgumentList.Add(a);
+            using Process? p = Process.Start(psi);
+            if (p is null) return null;
+            string output = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit(60000);
+            return p.ExitCode == 0 && !string.IsNullOrWhiteSpace(output) ? output : null;
+        }
+        catch
+        {
+            return null;
         }
     }
 

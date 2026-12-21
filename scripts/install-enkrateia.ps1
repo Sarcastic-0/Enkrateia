@@ -22,6 +22,24 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 
 Write-Host "=== Enkrateia Privileged Installer ===" -ForegroundColor Cyan
 
+$IsPrebuiltBundle = (Test-Path (Join-Path $RepoRoot "Enkrateia.Service.exe")) -and (Test-Path (Join-Path $RepoRoot "Enkrateia.UI.exe"))
+
+# 0. Auto-check WebView2 Runtime (and .NET 8 SDK if building from source), installing via winget if missing
+$wv2Reg = Get-ItemProperty -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
+if ($null -eq $wv2Reg -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Host "[0/6] Installing Microsoft Edge WebView2 Runtime via winget..." -ForegroundColor Cyan
+    winget install --id Microsoft.EdgeWebView2Runtime --silent --accept-package-agreements --accept-source-agreements | Out-Null
+}
+if (-not $IsPrebuiltBundle -and -not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host "[0/6] Installing .NET 8 SDK via winget..." -ForegroundColor Cyan
+        winget install --id Microsoft.DotNet.SDK.8 --silent --accept-package-agreements --accept-source-agreements | Out-Null
+        $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [Environment]::GetEnvironmentVariable("PATH", "User")
+    } else {
+        throw ".NET 8 SDK not found. Install it or download the self-contained Windows release ZIP from GitHub Releases."
+    }
+}
+
 # 1. Stop existing service/UI cleanly before overwriting binaries
 $existingSvc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($null -ne $existingSvc) {
@@ -31,25 +49,30 @@ if ($null -ne $existingSvc) {
     Start-Sleep -Seconds 2
 }
 Get-Process -Name "Enkrateia.UI", "Enkrateia.BlockedStub" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
 
-# 2. Publish Release binaries
-Write-Host "[2/6] Publishing .NET 8 Release binaries to '$InstallDir'..." -ForegroundColor Cyan
+# 2. Deploy binaries (from pre-built self-contained bundle OR publish from source)
+Write-Host "[2/6] Deploying Release binaries to '$InstallDir'..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 
-$localNuget = Join-Path $RepoRoot ".nuget\packages"
-$publishExtraArgs = @()
-if (Test-Path $localNuget) {
-    $env:NUGET_PACKAGES = $localNuget
+if ($IsPrebuiltBundle) {
+    Copy-Item -Path (Join-Path $RepoRoot "*") -Destination $InstallDir -Recurse -Force
+} else {
+    $localNuget = Join-Path $RepoRoot ".nuget\packages"
+    $publishExtraArgs = @()
+    if (Test-Path $localNuget) {
+        $env:NUGET_PACKAGES = $localNuget
+    }
+
+    dotnet publish (Join-Path $RepoRoot "src\Enkrateia.Service\Enkrateia.Service.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
+    if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.Service." }
+
+    dotnet publish (Join-Path $RepoRoot "src\Enkrateia.BlockedStub\Enkrateia.BlockedStub.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
+    if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.BlockedStub." }
+
+    dotnet publish (Join-Path $RepoRoot "src\Enkrateia.UI\Enkrateia.UI.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
+    if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.UI." }
 }
-
-dotnet publish (Join-Path $RepoRoot "src\Enkrateia.Service\Enkrateia.Service.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
-if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.Service." }
-
-dotnet publish (Join-Path $RepoRoot "src\Enkrateia.BlockedStub\Enkrateia.BlockedStub.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
-if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.BlockedStub." }
-
-dotnet publish (Join-Path $RepoRoot "src\Enkrateia.UI\Enkrateia.UI.csproj") -c Release -o $InstallDir --nologo @publishExtraArgs
-if ($LASTEXITCODE -ne 0) { throw "Failed to publish Enkrateia.UI." }
 
 # 3. Sync Permanent 24/7 Blocklists and Valorant passive regex config to ProgramData
 Write-Host "[3/6] Deploying blocklists\permanent\ and config\ to '$DataDir'..." -ForegroundColor Cyan

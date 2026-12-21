@@ -38,6 +38,8 @@ public static class Program
                 services.AddSingleton<EnforcementStateMachine>();
                 services.AddSingleton<PermanentDomainListParser>();
 
+                string hostsPath = Environment.GetEnvironmentVariable("ENKRATEIA_HOSTS_PATH") ?? "/etc/hosts";
+                services.AddSingleton(new LinuxHostsFileManager(hostsPath));
                 services.AddSingleton<LinuxProcessBlocker>();
                 services.AddSingleton<IProcessBlocker>(sp => sp.GetRequiredService<LinuxProcessBlocker>());
                 services.AddSingleton<INetworkBlocker, LinuxNetworkBlocker>();
