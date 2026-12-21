@@ -12,8 +12,8 @@
   <img src="https://img.shields.io/badge/.NET-8.0%20LTS-512BD4?style=flat-square&logo=dotnet" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows & Linux" />
   <img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Tests-95%2F95%20Passing-22C55E?style=flat-square" alt="95/95 Tests" />
-  <img src="https://img.shields.io/badge/Version-v3.2.0-6366F1?style=flat-square" alt="v3.2.0" />
+  <img src="https://img.shields.io/badge/Tests-101%2F101%20Passing-22C55E?style=flat-square" alt="101/101 Tests" />
+  <img src="https://img.shields.io/badge/Version-v3.3.0-6366F1?style=flat-square" alt="v3.3.0" />
 </p>
 
 ---
@@ -26,13 +26,13 @@
 
 ### Windows 10 / 11 (Run PowerShell as Administrator)
 ```powershell
-$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.2.0-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
+$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.3.0-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
 ```
 
 ### Linux x64 (Ubuntu / Debian / Kali / Arch / Fedora / openSUSE)
 Auto-installs `webkit2gtk` + `libnotify`, deploys `/opt/enkrateia/`, locks `/var/lib/enkrateia/` (`0700`), enables `enkrateia.service` + XDG login autostart:
 ```bash
-TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.2.0-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
+TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.3.0-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
 ```
 
 *(Prefer building from source? See [Build & Install From Source](#quick-install--usage) below.)*

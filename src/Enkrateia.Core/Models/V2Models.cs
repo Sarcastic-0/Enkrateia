@@ -127,3 +127,10 @@ public sealed record DomainLookupResult(
     string? MatchedRule,
     string Source,
     string Message);
+
+public sealed record WakeUpGateSettings(
+    int InactivityThresholdMinutes = 60,
+    bool TriggerOnStartup = true,
+    bool TriggerOnSleepResume = true,
+    bool TriggerOnInactivity = true,
+    bool PauseIdleDuringMediaPlayback = true);

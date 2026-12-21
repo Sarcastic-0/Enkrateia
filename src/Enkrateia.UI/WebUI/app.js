@@ -62,9 +62,12 @@
   // ==================== STATE ====================
   const state = {
     activeView: 'dashboard',
+    navHistory: ['dashboard'],
+    navIndex: 0,
     connected: false,
     status: null,
     browserGuard: null,
+    idleTelemetry: null,
     appRules: [],
     domainRules: [],
     pendingNewApps: [],
@@ -86,6 +89,7 @@
     builder: 'Session Builder',
     usage: 'Usage & Activity',
     categories: 'Categories & 24/7 Lists',
+    wakeup: 'Wake-Up & Idle',
     settings: 'Settings & Cleanup'
   };
 
@@ -182,11 +186,41 @@
 
   function updateMaxIcon(isMax) {
     $('iconWinMax').innerHTML = isMax
-      ? '<rect x="4.5" y="2.5" width="8" height="8" rx="1"/><path d="M3 5.5V12a1 1 0 0 0 1 1h6.5"/>'
-      : '<rect x="3.5" y="3.5" width="9" height="9" rx="1.2"/>';
+      ? '<rect x="4.5" y="2.5" width="8" height="8" rx="1.2"/><path d="M3 5.5V12a1 1 0 0 0 1 1h6.5"/>'
+      : '<rect x="3.5" y="3.5" width="9" height="9" rx="1.6"/>';
   }
 
-  function switchView(viewName) {
+  // Collapsible Sidebar (Logo click, Toggle Icon click, Ctrl+B, persisted in localStorage)
+  function setSidebarCollapsed(collapsed) {
+    $('appSidebar').classList.toggle('collapsed', collapsed);
+    try { localStorage.setItem('enkrateia_sidebar_collapsed', collapsed ? '1' : '0'); } catch {}
+  }
+  function toggleSidebar() {
+    setSidebarCollapsed(!$('appSidebar').classList.contains('collapsed'));
+  }
+  $('btnToggleSidebar').onclick = toggleSidebar;
+  $('btnBrandToggleSidebar').onclick = toggleSidebar;
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      toggleSidebar();
+    }
+  });
+  try {
+    if (localStorage.getItem('enkrateia_sidebar_collapsed') === '1') setSidebarCollapsed(true);
+  } catch {}
+
+  function updateHistoryButtons() {
+    $('btnNavBack').disabled = state.navIndex <= 0;
+    $('btnNavForward').disabled = state.navIndex >= state.navHistory.length - 1;
+  }
+
+  function switchView(viewName, recordHistory = true) {
+    if (recordHistory && state.activeView !== viewName) {
+      state.navHistory = state.navHistory.slice(0, state.navIndex + 1);
+      state.navHistory.push(viewName);
+      state.navIndex = state.navHistory.length - 1;
+    }
     state.activeView = viewName;
     $('topbarRoute').textContent = ROUTE_TITLES[viewName] || 'Dashboard';
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -195,10 +229,31 @@
     document.querySelectorAll('.view').forEach((sec) => {
       sec.classList.toggle('active', sec.id === `view-${viewName}`);
     });
+    updateHistoryButtons();
 
     if (viewName === 'usage') loadUsageAnalytics();
     if (viewName === 'categories') loadCategoriesData();
   }
+
+  $('btnNavBack').onclick = () => {
+    if (state.navIndex > 0) {
+      state.navIndex--;
+      switchView(state.navHistory[state.navIndex], false);
+    }
+  };
+  $('btnNavForward').onclick = () => {
+    if (state.navIndex < state.navHistory.length - 1) {
+      state.navIndex++;
+      switchView(state.navHistory[state.navIndex], false);
+    }
+  };
+  $('btnQuickSearch').onclick = () => {
+    switchView('dashboard');
+    setTimeout(() => {
+      const inp = $('dashDomainCheckInput');
+      if (inp) { inp.focus(); inp.select(); }
+    }, 60);
+  };
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -211,6 +266,7 @@
     state.connected = !!payload.connected;
     state.status = payload.status || null;
     state.browserGuard = payload.browserGuard || null;
+    state.idleTelemetry = payload.idleTelemetry || null;
     renderLiveStatus();
   }
 
@@ -329,15 +385,57 @@
     $('builderFormArea').classList.toggle('disabled-section', !isIdle);
     $('categoriesLockedBanner').classList.toggle('hidden', isIdle);
     $('settingsLockedBanner').classList.toggle('hidden', isIdle);
+    $('wakeupLockedBanner').classList.toggle('hidden', isIdle);
+    $('wakeupSettingsArea').classList.toggle('disabled-section', !isIdle);
+    $('btnPreviewWakeUpGate').disabled = !isIdle;
     $('maintenanceCard').classList.toggle('disabled-section', !isIdle);
-    $('wakeUpGateCard').classList.toggle('disabled-section', !isIdle);
     $('updaterCard').classList.toggle('disabled-section', !isIdle);
 
-    // Wake-Up Gate dormancy threshold sync
-    const dormancyMins = typeof s.wakeUpDormancyMinutes === 'number' ? s.wakeUpDormancyMinutes : 45;
-    document.querySelectorAll('#wakeUpThresholdPills .pill-opt').forEach((btn) => {
-      btn.classList.toggle('active', parseInt(btn.dataset.mins, 10) === dormancyMins);
+    // Sync Wake-Up & Idle page controls & live telemetry
+    const wgs = s.wakeUpGateSettings || {
+      inactivityThresholdMinutes: typeof s.wakeUpDormancyMinutes === 'number' ? s.wakeUpDormancyMinutes : 60,
+      triggerOnStartup: true,
+      triggerOnSleepResume: true,
+      triggerOnInactivity: true,
+      pauseIdleDuringMediaPlayback: true
+    };
+    const mins = wgs.inactivityThresholdMinutes || 60;
+    $('wuActiveThreshold').textContent = formatMinsHuman(mins);
+    document.querySelectorAll('#wuPresetChips .chip').forEach((ch) => {
+      ch.classList.toggle('active', parseInt(ch.dataset.mins, 10) === mins);
     });
+    if (document.activeElement !== $('wuCustomMinsInput')) {
+      $('wuCustomMinsInput').value = mins;
+    }
+    if (document.activeElement !== $('wuCustomSlider')) {
+      $('wuCustomSlider').value = Math.max(15, Math.min(720, mins));
+    }
+    $('chkTriggerStartup').checked = !!wgs.triggerOnStartup;
+    $('chkTriggerSleep').checked = !!wgs.triggerOnSleepResume;
+    $('chkTriggerInactivity').checked = !!wgs.triggerOnInactivity;
+    $('chkPauseMedia').checked = !!wgs.pauseIdleDuringMediaPlayback;
+
+    const tel = state.idleTelemetry;
+    if (tel) {
+      const idSec = tel.idleSeconds || 0;
+      const im = Math.floor(idSec / 60);
+      const is = idSec % 60;
+      $('wuLiveIdleTime').textContent = `${String(im).padStart(2, '0')}:${String(is).padStart(2, '0')}`;
+      $('wuMediaStatus').textContent = tel.isMediaPlaying
+        ? 'Audio/Video Playing — Idle Timer Paused'
+        : (wgs.pauseIdleDuringMediaPlayback ? 'No active audio — idle timer counting' : 'Media guard disabled');
+    }
+    const armedBadge = $('wuArmedBadge');
+    if (!isIdle) {
+      armedBadge.textContent = 'PAUSED (SESSION ACTIVE)';
+      armedBadge.className = 'badge-amber';
+    } else if (wgs.triggerOnStartup || wgs.triggerOnSleepResume || wgs.triggerOnInactivity) {
+      armedBadge.textContent = 'ARMED (IDLE)';
+      armedBadge.className = 'badge-emerald';
+    } else {
+      armedBadge.textContent = 'ALL TRIGGERS OFF';
+      armedBadge.className = 'badge-rose';
+    }
 
     if (s.currentAppVersion) {
       $('appVersionBadge').textContent = `v${s.currentAppVersion}`;
@@ -961,15 +1059,44 @@
     }
   };
 
-  document.querySelectorAll('#wakeUpThresholdPills .pill-opt').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const mins = parseInt(btn.dataset.mins, 10);
-      try {
-        await bridge.call('ipc.setWakeUpDormancy', { minutes: mins });
-        showToast(mins === 0 ? 'Wake-Up Intent Gate disabled.' : `Wake-Up Intent Gate set to ${mins}m inactivity.`);
-      } catch (e) { showToast(e.message); }
+  // ==================== WAKE-UP & IDLE PAGE HANDLERS ====================
+  async function saveWakeUpGateSettings(overrideMins) {
+    const mins = typeof overrideMins === 'number'
+      ? Math.max(15, Math.min(720, overrideMins))
+      : Math.max(15, Math.min(720, parseInt($('wuCustomMinsInput').value, 10) || 60));
+
+    try {
+      await bridge.call('ipc.setWakeUpGateSettings', {
+        inactivityThresholdMinutes: mins,
+        triggerOnStartup: $('chkTriggerStartup').checked,
+        triggerOnSleepResume: $('chkTriggerSleep').checked,
+        triggerOnInactivity: $('chkTriggerInactivity').checked,
+        pauseIdleDuringMediaPlayback: $('chkPauseMedia').checked
+      });
+      showToast(`Wake-Up & Idle saved (${formatMinsHuman(mins)}).`);
+    } catch (e) { showToast(e.message); }
+  }
+
+  document.querySelectorAll('#wuPresetChips .chip').forEach((ch) => {
+    ch.addEventListener('click', () => {
+      const m = parseInt(ch.dataset.mins, 10);
+      $('wuCustomMinsInput').value = m;
+      $('wuCustomSlider').value = m;
+      saveWakeUpGateSettings(m);
     });
   });
+
+  $('wuCustomSlider').addEventListener('input', (e) => {
+    $('wuCustomMinsInput').value = e.target.value;
+  });
+  $('wuCustomSlider').addEventListener('change', (e) => {
+    saveWakeUpGateSettings(parseInt(e.target.value, 10));
+  });
+  $('btnApplyCustomThreshold').onclick = () => saveWakeUpGateSettings();
+  $('chkTriggerStartup').onchange = () => saveWakeUpGateSettings();
+  $('chkTriggerSleep').onchange = () => saveWakeUpGateSettings();
+  $('chkTriggerInactivity').onchange = () => saveWakeUpGateSettings();
+  $('chkPauseMedia').onchange = () => saveWakeUpGateSettings();
 
   $('btnPreviewWakeUpGate').onclick = () => bridge.call('window.previewWakeUpGate').catch((e) => showToast(e.message));
 

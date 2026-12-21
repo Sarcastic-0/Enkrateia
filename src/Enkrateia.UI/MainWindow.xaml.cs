@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private readonly BrowserUrlGuard _browserUrlGuard;
     private readonly ForegroundUsageTracker _usageTracker;
     private readonly DormancyStateTracker _dormancyTracker = new();
+    private readonly WindowsMediaPlaybackDetector _mediaDetector = new();
     private readonly WebUiBridge _bridge;
 
     private ServiceStatusDto? _lastStatus;
@@ -39,6 +40,8 @@ public partial class MainWindow : Window
     private bool _startupGateEvaluated;
     private DateTimeOffset _lastIdleSampleWallUtc = DateTimeOffset.UtcNow;
     private long _lastIdleSampleMonotonicMs = Environment.TickCount64;
+    private int _latestIdleSeconds;
+    private bool _latestMediaPlaying;
     private long _lastHandledAlertSequenceId = -1;
     private bool _onboardingPromptShown;
     private bool _explicitExitRequested;
@@ -243,6 +246,12 @@ public partial class MainWindow : Window
                 monitoredCount = _monitoredBrowserCount,
                 detectedCount = _detectedBrowserCount,
                 detectedList = _detectedBrowserNames
+            },
+            idleTelemetry = new
+            {
+                idleSeconds = _latestIdleSeconds,
+                isMediaPlaying = _latestMediaPlaying,
+                phase = _dormancyTracker.CurrentPhase.ToString()
             }
         };
 
@@ -413,7 +422,14 @@ public partial class MainWindow : Window
         bool sessionBlocksActive = s.State is EnforcementState.StudyLocked or EnforcementState.MatchGracePeriod;
         _urlGuardMatcher.SetSessionBlockingActive(sessionBlocksActive);
         _trayIcon.SetAllowQuitUi(!sessionBlocksActive);
-        _dormancyTracker.DormancyThresholdMinutes = s.WakeUpDormancyMinutes;
+        if (s.WakeUpGateSettings is not null)
+        {
+            _dormancyTracker.ApplySettings(s.WakeUpGateSettings);
+        }
+        else
+        {
+            _dormancyTracker.DormancyThresholdMinutes = s.WakeUpDormancyMinutes;
+        }
 
         // Trigger Wake-Up Intent Gate once on fresh boot/login (when auto-started --minimized in IDLE)
         if (!_startupGateEvaluated && s.IsOnboardingCompleted)
@@ -534,13 +550,18 @@ public partial class MainWindow : Window
         _lastIdleSampleWallUtc = nowUtc;
         _lastIdleSampleMonotonicMs = nowMonoMs;
 
+        bool isMediaPlaying = _dormancyTracker.Settings.PauseIdleDuringMediaPlayback && _mediaDetector.IsAudioPlaying();
+        _latestIdleSeconds = (int)Math.Max(0, userIdleDuration.TotalSeconds);
+        _latestMediaPlaying = isMediaPlaying;
+
         EnforcementState currentState = _lastStatus?.State ?? EnforcementState.Idle;
         DormancyTickResult res = _dormancyTracker.EvaluateSampleWithWallJump(
             userIdleDuration,
             wallStep,
             monoStep,
             currentState,
-            nowUtc);
+            nowUtc,
+            isMediaPlaying);
         if (res.ShouldShowWakeUpGate)
         {
             Dispatcher.BeginInvoke(ShowWakeUpIntentGateOnUiThread);

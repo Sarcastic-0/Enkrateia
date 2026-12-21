@@ -8,32 +8,51 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Frameless Top Bar -->
+    <!-- Antigravity-Grade Frameless Top Bar -->
     <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <button class="topbar-icon-btn topbar-logo-btn" id="btnBrandToggleSidebar" title="Toggle Sidebar (Ctrl+B)">
+          <img src="enkrateia-logo.png" alt="Enkrateia" class="topbar-logo" />
+        </button>
+        <button class="topbar-icon-btn" id="btnToggleSidebar" title="Toggle Sidebar (Ctrl+B)">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="14" height="13" rx="2.5"/><line x1="6.5" y1="2.5" x2="6.5" y2="15.5"/></svg>
+        </button>
+        <div class="topbar-divider"></div>
+        <button class="topbar-icon-btn" id="btnNavBack" title="Back" disabled>
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 4.5 6.5 9 11 13.5"/></svg>
+        </button>
+        <button class="topbar-icon-btn" id="btnNavForward" title="Forward" disabled>
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 4.5 11.5 9 7 13.5"/></svg>
+        </button>
+        <button class="topbar-icon-btn" id="btnQuickSearch" title="Quick URL / Domain Blocklist Checker">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.8"/><line x1="11.6" y1="11.6" x2="15.2" y2="15.2"/></svg>
+        </button>
+      </div>
+
       <div class="topbar-drag" id="topbarDrag">
         <div class="topbar-brand">
-          <img src="enkrateia-logo.png" alt="Enkrateia" class="topbar-logo" />
           <span class="topbar-title">Enkrateia</span>
           <span class="topbar-sep">/</span>
           <span class="topbar-route" id="topbarRoute">Dashboard</span>
         </div>
       </div>
+
       <div class="window-controls">
         <button class="win-btn" id="btnWinMin" title="Minimize">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="3" y1="8.5" x2="13" y2="8.5" /></svg>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="3.5" y1="8.5" x2="12.5" y2="8.5" /></svg>
         </button>
         <button class="win-btn" id="btnWinMax" title="Maximize">
-          <svg id="iconWinMax" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="9" height="9" rx="1.2" /></svg>
+          <svg id="iconWinMax" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="9" height="9" rx="1.6" /></svg>
         </button>
         <button class="win-btn win-btn-close" id="btnWinClose" title="Minimize to System Tray">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4.2" y1="4.2" x2="11.8" y2="11.8" /><line x1="11.8" y1="4.2" x2="4.2" y2="11.8" /></svg>
         </button>
       </div>
     </header>
 
     <div class="workspace">
-      <!-- Obsidian Sidebar -->
-      <aside class="sidebar">
+      <!-- Smooth Collapsible Obsidian Sidebar -->
+      <aside class="sidebar" id="appSidebar">
         <nav class="nav-list">
           <button class="nav-item active" data-view="dashboard">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
@@ -54,6 +73,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span>Categories &amp; Lists</span>
             <span class="nav-badge hidden" id="navPendingBadge">0</span>
+          </button>
+
+          <button class="nav-item" data-view="wakeup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span>Wake-Up &amp; Idle</span>
           </button>
 
           <button class="nav-item" data-view="settings">
@@ -406,7 +430,119 @@
           <div class="card" id="categoryTabContent"></div>
         </section>
 
-        <!-- ==================== VIEW 5: SETTINGS & CLEANUP ==================== -->
+        <!-- ==================== VIEW 5: WAKE-UP & IDLE ==================== -->
+        <section class="view" id="view-wakeup">
+          <div class="view-header">
+            <div>
+              <h1>Wake-Up &amp; Idle</h1>
+              <p class="view-sub">Control when the Intentionality Gate prompts you to choose Study, Work, Timed Gaming, or a capped temporary Skip (15m–90m). Never interrupts active sessions.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnPreviewWakeUpGate">Preview Wake-Up Gate</button>
+          </div>
+
+          <div class="locked-banner hidden" id="wakeupLockedBanner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Read-Only Mode: Wake-Up &amp; Idle rules are locked while a session is active.</span>
+          </div>
+
+          <!-- Live Idle Telemetry -->
+          <div class="card">
+            <div class="card-row-head" style="margin-bottom:12px">
+              <div>
+                <div class="card-title">Live Idle Telemetry</div>
+                <div class="card-sub">Real-time inactivity monitor synced across Windows &amp; Linux.</div>
+              </div>
+              <span class="badge-emerald" id="wuArmedBadge">ARMED (IDLE)</span>
+            </div>
+
+            <div class="meta-strip">
+              <div class="meta-box">
+                <span class="meta-label">CURRENT IDLE TIME</span>
+                <span class="meta-val mono" id="wuLiveIdleTime">00:00</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">ACTIVE THRESHOLD</span>
+                <span class="meta-val mono" id="wuActiveThreshold">1h 00m</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">SMART MEDIA / LECTURE GUARD</span>
+                <span class="meta-val" id="wuMediaStatus">No active audio — idle timer counting</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="wakeupSettingsArea">
+            <!-- Inactivity Threshold Presets -->
+            <div class="card">
+              <div class="card-title" style="margin-bottom:4px">Inactivity Threshold (While PC is On)</div>
+              <div class="card-sub" style="margin-bottom:14px">If you step away without locking or sleeping your PC for this duration while in IDLE, the Wake-Up Gate triggers on your very first mouse move or keystroke back.</div>
+
+              <div class="chip-row" id="wuPresetChips">
+                <button class="chip active" data-mins="60">1h (60m)</button>
+                <button class="chip" data-mins="210">3.5h (210m)</button>
+                <button class="chip" data-mins="300">5h (300m)</button>
+              </div>
+
+              <div class="slider-header" style="margin-top:6px">
+                <span class="control-label" style="margin:0">Custom Threshold (15m – 12h)</span>
+                <div class="inline-input-group">
+                  <input type="number" id="wuCustomMinsInput" class="input-sm mono" min="15" max="720" value="60" />
+                  <span class="input-unit">min</span>
+                  <button class="btn btn-ghost btn-xs" id="btnApplyCustomThreshold">Apply</button>
+                </div>
+              </div>
+              <input type="range" id="wuCustomSlider" class="obsidian-slider" min="15" max="720" step="15" value="60" style="margin-top:8px;margin-bottom:4px" />
+            </div>
+
+            <!-- Individual Trigger Toggles -->
+            <div class="card">
+              <div class="card-title" style="margin-bottom:14px">Trigger Conditions</div>
+
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <div>
+                    <div class="rule-main">On PC Startup / Reboot</div>
+                    <div class="rule-sub">Prompt immediately after logging in following a fresh boot or restart (when IDLE).</div>
+                  </div>
+                  <input type="checkbox" id="chkTriggerStartup" class="toggle-input" checked />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+
+                <label class="toggle-row">
+                  <div>
+                    <div class="rule-main">On Wake from Sleep / Suspend</div>
+                    <div class="rule-sub">Prompt upon resuming from sleep/suspend or unlocking after being away.</div>
+                  </div>
+                  <input type="checkbox" id="chkTriggerSleep" class="toggle-input" checked />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+
+                <label class="toggle-row">
+                  <div>
+                    <div class="rule-main">On Screen Inactivity (While PC is On)</div>
+                    <div class="rule-sub">Prompt on first mouse/keyboard input after exceeding the inactivity threshold above.</div>
+                  </div>
+                  <input type="checkbox" id="chkTriggerInactivity" class="toggle-input" checked />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+
+                <label class="toggle-row toggle-row-accent">
+                  <div>
+                    <div class="title-with-badge">
+                      <span class="rule-main">Smart Media / Lecture Guard</span>
+                      <span class="badge-indigo">RECOMMENDED</span>
+                    </div>
+                    <div class="rule-sub">Pause the idle timer while audio/video is actively playing so watching a long online lecture never triggers the gate.</div>
+                  </div>
+                  <input type="checkbox" id="chkPauseMedia" class="toggle-input" checked />
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: SETTINGS & CLEANUP ==================== -->
         <section class="view" id="view-settings">
           <div class="view-header">
             <div>
@@ -475,27 +611,7 @@
             </div>
           </div>
 
-          <!-- Card 2: Wake-Up / Post-Inactivity Intentionality Gate -->
-          <div class="card" id="wakeUpGateCard">
-            <div class="card-row-head">
-              <div>
-                <div class="card-title">Wake-Up Intent Gate (Post-Inactivity Prompt)</div>
-                <div class="card-sub">When returning to an IDLE PC after inactivity or Sleep/Unlock, prompts you to pick Study, Work, Timed Gaming, or a capped Skip (15m–90m). Never interrupts active sessions.</div>
-              </div>
-              <button class="btn btn-ghost btn-sm" id="btnPreviewWakeUpGate">Preview Gate</button>
-            </div>
-
-            <div class="control-label">Inactivity Dormancy Threshold</div>
-            <div class="pill-selector" id="wakeUpThresholdPills">
-              <button class="pill-opt" data-mins="0">Off</button>
-              <button class="pill-opt" data-mins="15">15m</button>
-              <button class="pill-opt" data-mins="30">30m</button>
-              <button class="pill-opt active" data-mins="45">45m</button>
-              <button class="pill-opt" data-mins="60">60m</button>
-            </div>
-          </div>
-
-          <!-- Card 3: Anytime Self-Heal & Diagnostics -->
+          <!-- Card 2: Anytime Self-Heal & Diagnostics -->
           <div class="card card-accent-emerald">
             <div class="card-row-head">
               <div>

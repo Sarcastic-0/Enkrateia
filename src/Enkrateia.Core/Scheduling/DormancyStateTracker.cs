@@ -22,15 +22,22 @@ public readonly record struct DormancyTickResult(
 public sealed class DormancyStateTracker
 {
     public const int DefaultDormancyThresholdMinutes = 45;
+    public const int MinCustomThresholdMinutes = 15;
+    public const int MaxCustomThresholdMinutes = 720; // 12 hours
     public const int MinSkipMinutes = 15;
     public const int MaxSkipMinutes = 90;
     public const string DormancyThresholdSettingKey = "wakeup_dormancy_minutes";
+    public const string WakeUpGateSettingsJsonKey = "wakeup_gate_settings_json";
 
     private static readonly TimeSpan FirstInputWakeCeiling = TimeSpan.FromSeconds(5);
 
     private readonly object _sync = new();
     private DormancyPhase _phase = DormancyPhase.Active;
     private int _thresholdMinutes = DefaultDormancyThresholdMinutes;
+    private bool _triggerOnStartup = true;
+    private bool _triggerOnSleepResume = true;
+    private bool _triggerOnInactivity = true;
+    private bool _pauseIdleDuringMediaPlayback = true;
     private DateTimeOffset? _awayStartedUtc;
     private DateTimeOffset? _skipExpiresUtc;
 
@@ -41,13 +48,51 @@ public sealed class DormancyStateTracker
         {
             lock (_sync)
             {
-                _thresholdMinutes = value <= 0 ? 0 : Math.Clamp(value, 1, 240);
+                _thresholdMinutes = value <= 0 ? 0 : Math.Clamp(value, 1, MaxCustomThresholdMinutes);
                 if (_thresholdMinutes == 0)
                 {
                     _phase = DormancyPhase.Active;
                     _skipExpiresUtc = null;
                     _awayStartedUtc = null;
                 }
+            }
+        }
+    }
+
+    public WakeUpGateSettings Settings
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return new WakeUpGateSettings(
+                    InactivityThresholdMinutes: _thresholdMinutes,
+                    TriggerOnStartup: _triggerOnStartup,
+                    TriggerOnSleepResume: _triggerOnSleepResume,
+                    TriggerOnInactivity: _triggerOnInactivity,
+                    PauseIdleDuringMediaPlayback: _pauseIdleDuringMediaPlayback);
+            }
+        }
+    }
+
+    public void ApplySettings(WakeUpGateSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        lock (_sync)
+        {
+            _thresholdMinutes = settings.InactivityThresholdMinutes <= 0
+                ? 0
+                : Math.Clamp(settings.InactivityThresholdMinutes, 1, MaxCustomThresholdMinutes);
+            _triggerOnStartup = settings.TriggerOnStartup;
+            _triggerOnSleepResume = settings.TriggerOnSleepResume;
+            _triggerOnInactivity = settings.TriggerOnInactivity;
+            _pauseIdleDuringMediaPlayback = settings.PauseIdleDuringMediaPlayback;
+
+            if (_thresholdMinutes == 0 && !_triggerOnStartup && !_triggerOnSleepResume)
+            {
+                _phase = DormancyPhase.Active;
+                _skipExpiresUtc = null;
+                _awayStartedUtc = null;
             }
         }
     }
@@ -63,20 +108,19 @@ public sealed class DormancyStateTracker
     public DormancyTickResult EvaluateSample(
         TimeSpan userIdleDuration,
         EnforcementState currentEnforcementState,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        bool isMediaPlaying = false)
     {
         lock (_sync)
         {
-            // Never interrupt an active locked/break/gaming/grace session, and stay inactive when disabled (0)
-            if (currentEnforcementState != EnforcementState.Idle || _thresholdMinutes <= 0)
+            // Never interrupt an active locked/break/gaming/grace session
+            if (currentEnforcementState != EnforcementState.Idle)
             {
                 _phase = DormancyPhase.Active;
                 _skipExpiresUtc = null;
                 _awayStartedUtc = null;
                 return new DormancyTickResult(_phase, false, TimeSpan.Zero);
             }
-
-            TimeSpan threshold = TimeSpan.FromMinutes(_thresholdMinutes);
 
             if (_phase == DormancyPhase.SkipWindowActive)
             {
@@ -101,6 +145,24 @@ public sealed class DormancyStateTracker
                 return new DormancyTickResult(_phase, false, TimeSpan.Zero);
             }
 
+            if (!_triggerOnInactivity || _thresholdMinutes <= 0)
+            {
+                _phase = DormancyPhase.Active;
+                return new DormancyTickResult(_phase, false, TimeSpan.Zero);
+            }
+
+            // Smart Media / Lecture Guard: pause idle transition while audio/video is actively playing
+            if (_pauseIdleDuringMediaPlayback && isMediaPlaying)
+            {
+                if (_phase == DormancyPhase.Dormant)
+                {
+                    _phase = DormancyPhase.Active;
+                }
+                return new DormancyTickResult(_phase, false, TimeSpan.Zero);
+            }
+
+            TimeSpan threshold = TimeSpan.FromMinutes(_thresholdMinutes);
+
             if (_phase == DormancyPhase.Active)
             {
                 if (userIdleDuration >= threshold)
@@ -123,13 +185,13 @@ public sealed class DormancyStateTracker
 
     /// <summary>
     /// Evaluates whether the Wake-Up Intent Gate should appear immediately on fresh PC boot / user login.
-    /// Triggers only in IDLE when the gate is enabled (DormancyThresholdMinutes &gt; 0).
+    /// Triggers only in IDLE when TriggerOnStartup is enabled (and legacy threshold &gt; 0).
     /// </summary>
     public bool EvaluateStartupTrigger(EnforcementState currentEnforcementState)
     {
         lock (_sync)
         {
-            if (currentEnforcementState != EnforcementState.Idle || _thresholdMinutes <= 0)
+            if (currentEnforcementState != EnforcementState.Idle || !_triggerOnStartup || _thresholdMinutes <= 0)
             {
                 return false;
             }
@@ -155,11 +217,12 @@ public sealed class DormancyStateTracker
         TimeSpan wallClockElapsedSinceLastTick,
         TimeSpan monotonicElapsedSinceLastTick,
         EnforcementState currentEnforcementState,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        bool isMediaPlaying = false)
     {
         lock (_sync)
         {
-            if (currentEnforcementState == EnforcementState.Idle && _thresholdMinutes > 0)
+            if (currentEnforcementState == EnforcementState.Idle && _triggerOnSleepResume && _thresholdMinutes > 0)
             {
                 TimeSpan sleepGap = wallClockElapsedSinceLastTick - monotonicElapsedSinceLastTick;
                 if (sleepGap >= TimeSpan.FromMinutes(_thresholdMinutes) && _phase != DormancyPhase.GatePending)
@@ -172,7 +235,7 @@ public sealed class DormancyStateTracker
             }
         }
 
-        return EvaluateSample(userIdleDuration, currentEnforcementState, utcNow);
+        return EvaluateSample(userIdleDuration, currentEnforcementState, utcNow, isMediaPlaying);
     }
 
     /// <summary>
@@ -188,7 +251,7 @@ public sealed class DormancyStateTracker
 
     /// <summary>
     /// Called when Windows resumes from sleep or the user unlocks their session.
-    /// If away duration met or exceeded the threshold while IDLE, returns true to show the Wake-Up Intent Gate immediately.
+    /// If away duration met or exceeded the threshold while IDLE (and TriggerOnSleepResume is enabled), returns true.
     /// </summary>
     public bool OnSystemResumeOrUnlock(EnforcementState currentEnforcementState, DateTimeOffset utcNow)
     {
@@ -197,7 +260,7 @@ public sealed class DormancyStateTracker
             DateTimeOffset? awayStart = _awayStartedUtc;
             _awayStartedUtc = null;
 
-            if (currentEnforcementState != EnforcementState.Idle || _thresholdMinutes <= 0)
+            if (currentEnforcementState != EnforcementState.Idle || !_triggerOnSleepResume || _thresholdMinutes <= 0)
             {
                 return false;
             }

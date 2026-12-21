@@ -41,6 +41,8 @@ public static class Program
     private static bool _launchedOnAutostart;
     private static DateTimeOffset _lastSampleWallUtc = DateTimeOffset.UtcNow;
     private static long _lastSampleMonoMs = Environment.TickCount64;
+    private static int _latestIdleSeconds;
+    private static bool _latestMediaPlaying;
 
     [STAThread]
     public static void Main(string[] args)
@@ -96,6 +98,9 @@ public static class Program
                 _lastSampleMonoMs = nowMono;
 
                 TimeSpan idle = DesktopMonitor.GetUserIdleDuration();
+                bool isMediaPlaying = DormancyTracker.Settings.PauseIdleDuringMediaPlayback && DesktopMonitor.IsMediaPlaying();
+                _latestIdleSeconds = (int)Math.Max(0, idle.TotalSeconds);
+                _latestMediaPlaying = isMediaPlaying;
                 EnforcementState currentState = _lastStatus?.State ?? EnforcementState.Idle;
 
                 DormancyTickResult res = DormancyTracker.EvaluateSampleWithWallJump(
@@ -103,7 +108,8 @@ public static class Program
                     wallStep,
                     monoStep,
                     currentState,
-                    nowUtc);
+                    nowUtc,
+                    isMediaPlaying);
 
                 if (res.ShouldShowWakeUpGate)
                 {
@@ -191,7 +197,14 @@ public static class Program
                 if (resp.Status is not null)
                 {
                     _lastStatus = resp.Status;
-                    DormancyTracker.DormancyThresholdMinutes = resp.Status.WakeUpDormancyMinutes;
+                    if (resp.Status.WakeUpGateSettings is not null)
+                    {
+                        DormancyTracker.ApplySettings(resp.Status.WakeUpGateSettings);
+                    }
+                    else
+                    {
+                        DormancyTracker.DormancyThresholdMinutes = resp.Status.WakeUpDormancyMinutes;
+                    }
 
                     if (!_startupGateEvaluated && _launchedOnAutostart)
                     {
@@ -232,6 +245,12 @@ public static class Program
                 monitoredCount = 0,
                 detectedCount = 0,
                 detectedList = Array.Empty<string>()
+            },
+            idleTelemetry = new
+            {
+                idleSeconds = _latestIdleSeconds,
+                isMediaPlaying = _latestMediaPlaying,
+                phase = DormancyTracker.CurrentPhase.ToString()
             }
         };
 
@@ -522,6 +541,20 @@ public static class Program
             {
                 int mins = payload.GetProperty("minutes").GetInt32();
                 IpcResponseEnvelope r = await IpcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.SetWakeUpDormancyMinutes, WakeUpDormancyMinutes: mins)).ConfigureAwait(false);
+                if (!r.Success) throw new InvalidOperationException(r.ErrorMessage);
+                return new { status = r.Status };
+            }
+
+            case "ipc.setWakeUpGateSettings":
+            {
+                int mins = payload.TryGetProperty("inactivityThresholdMinutes", out JsonElement mEl) ? mEl.GetInt32() : 60;
+                bool onStartup = !payload.TryGetProperty("triggerOnStartup", out JsonElement sEl) || sEl.GetBoolean();
+                bool onSleep = !payload.TryGetProperty("triggerOnSleepResume", out JsonElement slEl) || slEl.GetBoolean();
+                bool onIdle = !payload.TryGetProperty("triggerOnInactivity", out JsonElement iEl) || iEl.GetBoolean();
+                bool pauseMedia = !payload.TryGetProperty("pauseIdleDuringMediaPlayback", out JsonElement pEl) || pEl.GetBoolean();
+
+                var settings = new WakeUpGateSettings(mins, onStartup, onSleep, onIdle, pauseMedia);
+                IpcResponseEnvelope r = await IpcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.SetWakeUpGateSettings, WakeUpGateSettings: settings)).ConfigureAwait(false);
                 if (!r.Success) throw new InvalidOperationException(r.ErrorMessage);
                 return new { status = r.Status };
             }

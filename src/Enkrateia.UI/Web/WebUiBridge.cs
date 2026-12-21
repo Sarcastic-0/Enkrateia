@@ -396,6 +396,23 @@ public sealed class WebUiBridge
                 return new { status = resp.Status };
             }
 
+            case "ipc.setWakeUpGateSettings":
+            {
+                int mins = payload.TryGetProperty("inactivityThresholdMinutes", out JsonElement mEl) ? mEl.GetInt32() : 60;
+                bool onStartup = !payload.TryGetProperty("triggerOnStartup", out JsonElement sEl) || sEl.GetBoolean();
+                bool onSleep = !payload.TryGetProperty("triggerOnSleepResume", out JsonElement slEl) || slEl.GetBoolean();
+                bool onIdle = !payload.TryGetProperty("triggerOnInactivity", out JsonElement iEl) || iEl.GetBoolean();
+                bool pauseMedia = !payload.TryGetProperty("pauseIdleDuringMediaPlayback", out JsonElement pEl) || pEl.GetBoolean();
+
+                var settings = new WakeUpGateSettings(mins, onStartup, onSleep, onIdle, pauseMedia);
+                IpcResponseEnvelope resp = await _ipcClient.SendAsync(
+                    new IpcRequestEnvelope(IpcCommandType.SetWakeUpGateSettings, WakeUpGateSettings: settings),
+                    connectTimeoutMs: 3000);
+                if (!resp.Success) throw new InvalidOperationException(resp.ErrorMessage ?? "Could not save Wake-Up & Idle settings.");
+                if (resp.Status is not null) _window.ApplyStatusSnapshot(resp.Status);
+                return new { status = resp.Status };
+            }
+
             case "ipc.checkDomain":
             {
                 string raw = payload.TryGetProperty("domain", out JsonElement dEl) ? (dEl.GetString() ?? string.Empty) : string.Empty;

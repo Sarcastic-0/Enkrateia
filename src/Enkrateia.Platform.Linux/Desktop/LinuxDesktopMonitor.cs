@@ -51,6 +51,32 @@ public sealed partial class LinuxDesktopMonitor
         return TimeSpan.Zero;
     }
 
+    public bool IsMediaPlaying()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return false;
+        }
+
+        // 1. PulseAudio / PipeWire-Pulse: check for any RUNNING sink-input stream
+        string? pactl = TryRunQuick("pactl", 500, "list", "sink-inputs");
+        if (!string.IsNullOrEmpty(pactl) &&
+            pactl.Contains("State: RUNNING", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // 2. WirePlumber (PipeWire native): check active audio streams
+        string? wpctl = TryRunQuick("wpctl", 500, "status");
+        if (!string.IsNullOrEmpty(wpctl) &&
+            wpctl.Contains("[active]", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     public (string? ExecutableName, string? DisplayName) CaptureForegroundApp()
     {
         if (!OperatingSystem.IsLinux())

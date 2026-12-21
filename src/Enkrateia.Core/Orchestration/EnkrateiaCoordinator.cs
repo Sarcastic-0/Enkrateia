@@ -51,6 +51,7 @@ public sealed class EnkrateiaCoordinator
     private int _pendingNewAppsCount;
     private string? _updateRepoUrl;
     private int _wakeUpDormancyMinutes = DormancyStateTracker.DefaultDormancyThresholdMinutes;
+    private WakeUpGateSettings _wakeUpGateSettings = new();
 
     public EnkrateiaCoordinator(
         EnkrateiaPaths paths,
@@ -103,9 +104,29 @@ public sealed class EnkrateiaCoordinator
             string? dormancyVal = await _repository
                 .GetSettingAsync(DormancyStateTracker.DormancyThresholdSettingKey, cancellationToken)
                 .ConfigureAwait(false);
-            if (int.TryParse(dormancyVal, out int parsedDormancy) && parsedDormancy >= 0 && parsedDormancy <= 240)
+            if (int.TryParse(dormancyVal, out int parsedDormancy) && parsedDormancy >= 0 && parsedDormancy <= DormancyStateTracker.MaxCustomThresholdMinutes)
             {
                 _wakeUpDormancyMinutes = parsedDormancy;
+                _wakeUpGateSettings = _wakeUpGateSettings with { InactivityThresholdMinutes = parsedDormancy };
+            }
+
+            string? gateJson = await _repository
+                .GetSettingAsync(DormancyStateTracker.WakeUpGateSettingsJsonKey, cancellationToken)
+                .ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(gateJson))
+            {
+                try
+                {
+                    WakeUpGateSettings? deserialized = System.Text.Json.JsonSerializer.Deserialize<WakeUpGateSettings>(gateJson);
+                    if (deserialized is not null)
+                    {
+                        _wakeUpGateSettings = deserialized;
+                        _wakeUpDormancyMinutes = deserialized.InactivityThresholdMinutes;
+                    }
+                }
+                catch
+                {
+                }
             }
 
             // 1. Always clear any stale session blocks on startup first, then enforce 24/7 Permanent Nuclear Blocklist!
@@ -642,9 +663,40 @@ public sealed class EnkrateiaCoordinator
                     }
 
                     int mins = request.WakeUpDormancyMinutes ?? DormancyStateTracker.DefaultDormancyThresholdMinutes;
-                    _wakeUpDormancyMinutes = mins <= 0 ? 0 : Math.Clamp(mins, 1, 240);
+                    _wakeUpDormancyMinutes = mins <= 0 ? 0 : Math.Clamp(mins, 1, DormancyStateTracker.MaxCustomThresholdMinutes);
+                    _wakeUpGateSettings = _wakeUpGateSettings with { InactivityThresholdMinutes = _wakeUpDormancyMinutes };
                     await _repository
                         .SetSettingAsync(DormancyStateTracker.DormancyThresholdSettingKey, _wakeUpDormancyMinutes.ToString(), cancellationToken)
+                        .ConfigureAwait(false);
+                    await _repository
+                        .SetSettingAsync(DormancyStateTracker.WakeUpGateSettingsJsonKey, System.Text.Json.JsonSerializer.Serialize(_wakeUpGateSettings), cancellationToken)
+                        .ConfigureAwait(false);
+                    return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto());
+                }
+
+                case IpcCommandType.SetWakeUpGateSettings:
+                {
+                    if (!_stateMachine.CanModifyConfiguration)
+                    {
+                        return LockedError("Wake-Up & Idle settings can only be changed while Enkrateia is in IDLE.");
+                    }
+                    if (request.WakeUpGateSettings is null)
+                    {
+                        return new IpcResponseEnvelope(false, "WakeUpGateSettings payload is required.");
+                    }
+
+                    int clampedMins = request.WakeUpGateSettings.InactivityThresholdMinutes <= 0
+                        ? 0
+                        : Math.Clamp(request.WakeUpGateSettings.InactivityThresholdMinutes, DormancyStateTracker.MinCustomThresholdMinutes, DormancyStateTracker.MaxCustomThresholdMinutes);
+
+                    _wakeUpGateSettings = request.WakeUpGateSettings with { InactivityThresholdMinutes = clampedMins };
+                    _wakeUpDormancyMinutes = clampedMins;
+
+                    await _repository
+                        .SetSettingAsync(DormancyStateTracker.DormancyThresholdSettingKey, _wakeUpDormancyMinutes.ToString(), cancellationToken)
+                        .ConfigureAwait(false);
+                    await _repository
+                        .SetSettingAsync(DormancyStateTracker.WakeUpGateSettingsJsonKey, System.Text.Json.JsonSerializer.Serialize(_wakeUpGateSettings), cancellationToken)
                         .ConfigureAwait(false);
                     return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto());
                 }
@@ -1012,6 +1064,7 @@ public sealed class EnkrateiaCoordinator
             UpdateRepoUrl: _updateRepoUrl,
             ActiveSessionMode: _stateMachine.ActivePlan?.Mode,
             WakeUpDormancyMinutes: _wakeUpDormancyMinutes,
-            CurrentAppVersion: GitHubReleaseUpdater.CurrentAppVersion);
+            CurrentAppVersion: GitHubReleaseUpdater.CurrentAppVersion,
+            WakeUpGateSettings: _wakeUpGateSettings);
     }
 }

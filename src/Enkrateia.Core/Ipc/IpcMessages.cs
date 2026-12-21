@@ -28,7 +28,8 @@ public enum IpcCommandType
     SetUpdateRepoUrl = 19,
     CheckForUpdates = 20,
     SetWakeUpDormancyMinutes = 21,
-    CheckDomainBlocked = 22
+    CheckDomainBlocked = 22,
+    SetWakeUpGateSettings = 23
 }
 
 /// <summary>
@@ -82,7 +83,8 @@ public sealed record ServiceStatusDto(
     string? UpdateRepoUrl = null,
     SessionMode? ActiveSessionMode = null,
     int WakeUpDormancyMinutes = 45,
-    string CurrentAppVersion = "3.2.0");
+    string CurrentAppVersion = "3.3.0",
+    WakeUpGateSettings? WakeUpGateSettings = null);
 
 public sealed record ClassifyPendingAppRequest(
     long KnownAppId,
@@ -125,7 +127,8 @@ public sealed record IpcRequestEnvelope(
     int? MaintenanceIntervalDays = null,
     string? UpdateRepoUrl = null,
     int? WakeUpDormancyMinutes = null,
-    string? RawDomainOrUrlToCheck = null);
+    string? RawDomainOrUrlToCheck = null,
+    WakeUpGateSettings? WakeUpGateSettings = null);
 
 public sealed record IpcResponseEnvelope(
     bool Success,

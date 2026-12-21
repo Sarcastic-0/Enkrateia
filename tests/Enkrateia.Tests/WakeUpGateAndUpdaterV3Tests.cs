@@ -95,27 +95,27 @@ public sealed class WakeUpGateAndUpdaterV3Tests
     [Fact]
     public void GitHubReleaseUpdater_UsesZeroConfigOfficialRepo_AndSelectsWinX64ZipAsset()
     {
-        Assert.Equal("3.2.0", GitHubReleaseUpdater.CurrentAppVersion);
-        Assert.Equal("3.2.0", GitHubReleaseUpdater.GetCurrentVersionString());
+        Assert.Equal("3.3.0", GitHubReleaseUpdater.CurrentAppVersion);
+        Assert.Equal("3.3.0", GitHubReleaseUpdater.GetCurrentVersionString());
         Assert.True(GitHubReleaseUpdater.TryBuildLatestReleaseApiUrl(GitHubReleaseUpdater.OfficialGitHubRepo, out string apiUrl));
         Assert.StartsWith("https://api.github.com/repos/", apiUrl);
         Assert.EndsWith("/releases/latest", apiUrl);
 
         const string releaseJson = """
         {
-          "tag_name": "v3.3.0",
-          "html_url": "https://github.com/Sarcastic-0/Enkrateia/releases/tag/v3.3.0",
+          "tag_name": "v3.4.0",
+          "html_url": "https://github.com/Sarcastic-0/Enkrateia/releases/tag/v3.4.0",
           "assets": [
             { "name": "checksums.txt", "browser_download_url": "https://example.com/checksums.txt" },
             { "name": "Enkrateia-source.zip", "browser_download_url": "https://example.com/Enkrateia-source.zip" },
-            { "name": "Enkrateia-v3.3.0-win-x64.zip", "browser_download_url": "https://example.com/Enkrateia-v3.3.0-win-x64.zip" }
+            { "name": "Enkrateia-v3.4.0-win-x64.zip", "browser_download_url": "https://example.com/Enkrateia-v3.4.0-win-x64.zip" }
           ]
         }
         """;
 
         UpdateCheckResult parsed = GitHubReleaseUpdater.ParseReleaseJson(releaseJson, GitHubReleaseUpdater.CurrentAppVersion);
         Assert.True(parsed.UpdateAvailable);
-        Assert.Equal("v3.3.0", parsed.LatestVersion);
-        Assert.Equal("https://example.com/Enkrateia-v3.3.0-win-x64.zip", parsed.DownloadAssetUrl);
+        Assert.Equal("v3.4.0", parsed.LatestVersion);
+        Assert.Equal("https://example.com/Enkrateia-v3.4.0-win-x64.zip", parsed.DownloadAssetUrl);
     }
 }

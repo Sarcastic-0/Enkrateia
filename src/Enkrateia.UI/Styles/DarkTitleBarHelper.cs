@@ -11,6 +11,8 @@ public static class DarkTitleBarHelper
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpRound = 2;
 
     public static void EnableDarkTitleBar(Window window)
     {
@@ -24,6 +26,10 @@ public static class DarkTitleBarHelper
             {
                 DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkModeBefore20H1, ref enabled, sizeof(int));
             }
+
+            // Windows 11 native rounded window corners (gracefully ignored on Windows 10)
+            int cornerPref = DwmwcpRound;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
         }
 
         IntPtr existingHandle = new WindowInteropHelper(window).Handle;
