@@ -5,7 +5,7 @@
 <h1 align="center">Enkrateia</h1>
 
 <p align="center">
-  <strong>Tamper-resistant Windows self-control, deep-focus, and dopamine-break enforcement system built on .NET 8.</strong>
+  <strong>Cross-platform (Windows &amp; Linux) tamper-resistant self-control, deep-focus, and dopamine-break enforcement system built on .NET 8.</strong>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/release
   - **Study Mode:** Allows Study apps, hard-blocks Games & Social apps/domains, and schedules automatic Dopamine Breaks.
   - **Work Mode:** Allows Work & Study apps, blocks Games & distractions, and tracks **Work Time** separately from **Study Time**.
   - **Timed Gaming Mode:** Unlocks games for a strict pre-committed budget (while keeping the 24/7 Permanent Blocklist active), displays the 5-minute corner HUD warning, and enforces Hard Cut at `00:00`.
-- **Wake-Up / Post-Inactivity Intentionality Gate:** Detects PC dormancy (`15m / 30m / 45m / 60m`) plus Windows Sleep/Resume and Lock/Unlock in `IDLE`. On the first mouse move or keystroke back, displays a full-screen always-on-top mode selector (`Study`, `Work`, `Timed Gaming`, or a strictly capped `15m–90m` temporary skip that re-prompts if still `IDLE`).
+- **Wake-Up & Idle Intentionality Gate (Windows & Linux):** Dedicated **Wake-Up & Idle** control page with `1h / 3.5h / 5h / Custom (15m–12h)` inactivity presets, independent toggles for **PC Startup / Reboot**, **Wake from Sleep / Suspend**, and **Screen Inactivity**, plus an optional **Smart Media / Lecture Guard** (pauses idle detection while audio/video is playing via WASAPI on Windows or `pactl`/`wpctl` on Linux). On return, displays a full-screen always-on-top mode selector (`Study`, `Work`, `Timed Gaming`, or a strictly capped `15m–90m` temporary skip that re-prompts if still `IDLE`).
 - **Cryptographic 10-Minute Rotating Lockout:** Uses CSPRNG passcodes, **AES-256-GCM** encrypted state, salted **SHA-256** verification, and **monotonic clock protection** (`Environment.TickCount64` + DPAPI-sealed checkpoints) so changing the Windows clock or rebooting mid-session cannot bypass or shorten active blocks.
 - **Dynamic Service Hardening & Session-1 UI Watchdog:** Strips `BUILTIN\Administrators` Stop/Pause/Delete rights on `EnkrateiaService` during `STUDY_LOCKED` (auto-restored in `IDLE`/`DOPAMINE_BREAK`), protects `C:\ProgramData\Enkrateia\` with `SYSTEM`-only write ACLs, and relaunches the tray helper automatically if terminated.
 - **Dual-Stack Local DNS Sinkhole (`127.0.0.1:53` & `[::1]:53`):** High-speed in-memory `FrozenSet<string>` sinkhole supporting 150,000+ permanent domains with 4096-byte EDNS0 buffers, TTL response cache, 64-concurrency cap, upstream failover (`1.1.1.1` / `8.8.8.8` / ISP backup), and essential allowlist precedence (`config/allowlist-domains.json`).
@@ -73,7 +73,7 @@ Enkrateia.sln
 ├── blocklists/permanent/            # Drop .txt / .csv / .list domain files here for 24/7 OS-level blocking
 ├── config/                          # valorant-patterns.json & allowlist-domains.json
 ├── scripts/                         # Windows (.ps1) & Linux (scripts/linux/*.sh) install/update/uninstall scripts
-└── tests/Enkrateia.Tests/           # 92 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
+└── tests/Enkrateia.Tests/           # 101 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
 ```
 
 ---
@@ -125,7 +125,7 @@ dotnet test tests\Enkrateia.Tests\Enkrateia.Tests.csproj -c Release
 ---
 
 ## Recommended GitHub Topics
-`dotnet8` `csharp` `windows-service` `self-control` `productivity` `focus-timer` `dns-sinkhole` `webview2` `wpf` `digital-wellbeing` `pomodoro` `valorant`
+`dotnet8` `csharp` `windows-service` `linux` `systemd` `self-control` `productivity` `focus-timer` `dns-sinkhole` `webview2` `wpf` `digital-wellbeing` `pomodoro` `valorant`
 
 ## License
 MIT — see [LICENSE](LICENSE).
