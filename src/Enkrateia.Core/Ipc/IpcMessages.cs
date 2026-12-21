@@ -27,7 +27,8 @@ public enum IpcCommandType
     RunSelfHealDiagnostics = 18,
     SetUpdateRepoUrl = 19,
     CheckForUpdates = 20,
-    SetWakeUpDormancyMinutes = 21
+    SetWakeUpDormancyMinutes = 21,
+    CheckDomainBlocked = 22
 }
 
 /// <summary>
@@ -81,7 +82,7 @@ public sealed record ServiceStatusDto(
     string? UpdateRepoUrl = null,
     SessionMode? ActiveSessionMode = null,
     int WakeUpDormancyMinutes = 45,
-    string CurrentAppVersion = "3.0.0");
+    string CurrentAppVersion = "3.1.0");
 
 public sealed record ClassifyPendingAppRequest(
     long KnownAppId,
@@ -123,7 +124,8 @@ public sealed record IpcRequestEnvelope(
     int AnalyticsPeriodDays = 1,
     int? MaintenanceIntervalDays = null,
     string? UpdateRepoUrl = null,
-    int? WakeUpDormancyMinutes = null);
+    int? WakeUpDormancyMinutes = null,
+    string? RawDomainOrUrlToCheck = null);
 
 public sealed record IpcResponseEnvelope(
     bool Success,
@@ -136,4 +138,5 @@ public sealed record IpcResponseEnvelope(
     UsageAnalyticsSummary? UsageAnalytics = null,
     MaintenanceRunReport? MaintenanceReport = null,
     SelfHealDiagnosticsReport? DiagnosticsReport = null,
-    UpdateCheckResult? UpdateCheck = null);
+    UpdateCheckResult? UpdateCheck = null,
+    DomainLookupResult? DomainLookup = null);

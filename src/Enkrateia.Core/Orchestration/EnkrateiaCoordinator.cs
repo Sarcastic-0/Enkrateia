@@ -33,6 +33,7 @@ public sealed class EnkrateiaCoordinator
     private readonly NewInstallDetector? _newInstallDetector;
     private readonly SelfMaintenanceService? _maintenanceService;
     private readonly GitHubReleaseUpdater _releaseUpdater = new();
+    private readonly DomainSuffixMatcher _domainLookupMatcher = new();
     private readonly ILogger? _logger;
 
     private readonly SemaphoreSlim _operationLock = new(1, 1);
@@ -648,6 +649,20 @@ public sealed class EnkrateiaCoordinator
                     return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto());
                 }
 
+                case IpcCommandType.CheckDomainBlocked:
+                {
+                    bool sessionActive = _stateMachine.CurrentState is EnforcementState.StudyLocked or EnforcementState.MatchGracePeriod;
+                    IReadOnlyList<DomainRule> sessionRules = await _repository
+                        .GetDomainRulesAsync(AppCategoryTier.SocialEntertainment, cancellationToken)
+                        .ConfigureAwait(false);
+                    _domainLookupMatcher.UpdateSessionDomains(
+                        sessionRules.Where(d => d.IsEnabled).Select(d => d.Domain),
+                        sessionActive);
+
+                    DomainLookupResult lookup = _domainLookupMatcher.LookupUrl(request.RawDomainOrUrlToCheck);
+                    return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto(), DomainLookup: lookup);
+                }
+
                 default:
                     return new IpcResponseEnvelope(false, $"Unsupported IPC command: {request.Command}");
             }
@@ -790,6 +805,8 @@ public sealed class EnkrateiaCoordinator
 
         _permanentDomainCount = parsed.Domains.Count;
         _permanentExceedsHostsThreshold = parsed.ExceedsRecommendedHostsThreshold;
+        _domainLookupMatcher.UpdateAllowlistDomains(AllowlistDomainsLoader.Load(_paths.AllowlistDomainsConfigPath));
+        _domainLookupMatcher.UpdatePermanentDomains(parsed.Domains);
 
         if (parsed.AdvisoryMessage is not null)
         {

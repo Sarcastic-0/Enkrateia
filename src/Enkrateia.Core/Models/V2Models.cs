@@ -118,3 +118,12 @@ public sealed record UpdateCheckResult(
     string? ReleaseNotesUrl,
     string? DownloadAssetUrl,
     string Message);
+
+public sealed record DomainLookupResult(
+    bool IsValidInput,
+    string NormalizedDomain,
+    bool IsBlocked,
+    bool IsAllowlisted,
+    string? MatchedRule,
+    string Source,
+    string Message);

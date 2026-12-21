@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Enkrateia.Core\Enkrateia.Core.csproj" />
     <ProjectReference Include="..\..\src\Enkrateia.Platform.Windows\Enkrateia.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Enkrateia.Platform.Linux\Enkrateia.Platform.Linux.csproj" />
     <ProjectReference Include="..\..\src\Enkrateia.UI\Enkrateia.UI.csproj" />
   </ItemGroup>
 </Project>

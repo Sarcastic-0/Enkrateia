@@ -10,10 +10,10 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/.NET-8.0%20LTS-512BD4?style=flat-square&logo=dotnet" alt=".NET 8" />
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows" alt="Windows" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows & Linux" />
   <img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Tests-88%2F88%20Passing-22C55E?style=flat-square" alt="88/88 Tests" />
-  <img src="https://img.shields.io/badge/Version-v3.0.0-6366F1?style=flat-square" alt="v3.0.0" />
+  <img src="https://img.shields.io/badge/Tests-92%2F92%20Passing-22C55E?style=flat-square" alt="92/92 Tests" />
+  <img src="https://img.shields.io/badge/Version-v3.1.0-6366F1?style=flat-square" alt="v3.1.0" />
 </p>
 
 ---
@@ -33,6 +33,7 @@
 - **VPN-Proof Universal Browser URL Guard:** Dynamically discovers all installed Windows browsers (`StartMenuInternet` + 25+ Chromium/Gecko profiles) and inspects active address bars via Windows UI Automation — closing restricted tabs immediately even over active VPNs or Incognito, **without ever blocking VPNs or proxy extensions**.
 - **Vanguard-Safe Passive Valorant Match Grace Period:** Exclusively for `VALORANT-Win64-Shipping.exe`, uses 100% passive `ShooterGame.log` tailing + `GetExtendedUdpTable` socket heuristics (**zero memory reads, zero DLL injection**). Active matches finish safely (preventing AFK penalties) while immediately terminating Valorant within 5 seconds of returning to the Lobby (45m hard cap). All other games receive the non-focus-stealing `WS_EX_NOACTIVATE` 5-minute floating HUD countdown + `05:00`/`01:00` Audio & Toast fallback → Hard Cut.
 - **Usage & Activity Analytics:** Passive 1-second foreground screen-time tracker (pauses after 3m AFK) with Today / 7d / 30d KPIs (Study, Work, Gaming, Social), stacked daily trend chart, and automatic detection of newly installed games & apps.
+- **Instant URL / Domain Blocklist Checker:** Search any raw URL or domain directly from the Dashboard or Permanent 24/7 tab for an instant O(1) verdict (`✓ Blocked` with exact matched rule, `✓ Allowlisted`, or `✕ Not Found`).
 - **Scheduled Self-Cleanup, Anytime Self-Heal & 1-Click Updates:** Monthly (configurable) `IDLE`-only SQLite/WAL/log/DNS maintenance, an **Anytime** zero-bypass **Self-Heal & Diagnostics** tool, and a zero-config **1-Click GitHub Releases Updater** that replaces only `C:\Program Files\Enkrateia\` binaries while 100% preserving `C:\ProgramData\Enkrateia\`.
 
 ---
@@ -46,11 +47,14 @@ Enkrateia.sln
 │   ├── Enkrateia.Platform.Windows/  # Dual-stack DNS sinkhole, hosts/IFEO/WMI, Firewall/DoH, Valorant detector, TamperGuard
 │   ├── Enkrateia.Service/           # Privileged LocalSystem Windows Service (Single Source of Truth + Named Pipe IPC)
 │   ├── Enkrateia.BlockedStub/       # Lightweight IFEO target displaying clean focus-mode block notice
-│   └── Enkrateia.UI/                # Frameless WebView2 obsidian UI + Tray + 5m HUD + BrowserUrlGuard + UsageTracker
+│   ├── Enkrateia.UI/                # Frameless WebView2 obsidian UI + Tray + 5m HUD + BrowserUrlGuard + UsageTracker
+│   ├── Enkrateia.Platform.Linux/    # /proc process watchdog, Steam/Lutris/Heroic/XDG scanner, /etc/hosts + SHA-256 guard, Unix socket IPC
+│   ├── Enkrateia.Daemon/            # Privileged Linux systemd daemon over /run/enkrateia/enkrateia.sock
+│   └── Enkrateia.UI.Linux/          # Lightweight Photino.NET (WebKitGTK) Linux UI sharing the exact same WebUI/
 ├── blocklists/permanent/            # Drop .txt / .csv / .list domain files here for 24/7 OS-level blocking
 ├── config/                          # valorant-patterns.json & allowlist-domains.json
-├── scripts/                         # install-enkrateia.ps1, update-enkrateia.ps1, uninstall-cleanup.ps1
-└── tests/Enkrateia.Tests/           # 88 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
+├── scripts/                         # Windows (.ps1) & Linux (scripts/linux/*.sh) install/update/uninstall scripts
+└── tests/Enkrateia.Tests/           # 92 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
 ```
 
 ---
@@ -74,11 +78,24 @@ This publishes binaries to `C:\Program Files\Enkrateia\`, deploys `blocklists/pe
 ### Adding 24/7 Permanent Blocklists
 Drop any `.txt`, `.csv`, or `.list` domain files (plain domains or hosts-formatted `0.0.0.0 example.com`) into `blocklists/permanent/` (or `C:\ProgramData\Enkrateia\blocklists\permanent\` in `IDLE`), then click **Reload Lists** in **Categories & Lists → Permanent 24/7**.
 
-### Clean Uninstall & Full OS Restoration (Run PowerShell as Administrator)
+### Clean Uninstall & Full OS Restoration (Windows — Run PowerShell as Administrator)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-cleanup.ps1
 ```
 Safely stops/removes `EnkrateiaService`, restores Windows adapter IPv4 & IPv6 DNS settings from `original-dns-backup.json`, removes all `EnkrateiaManaged` IFEO registry keys, cleans managed `hosts` sections, removes browser DoH/URLBlocklist policies, and flushes DNS.
+
+### Linux Installation (Ubuntu / Debian / Arch / Fedora / Kali x64)
+```bash
+git clone https://github.com/Sarcastic-0/Enkrateia.git
+cd Enkrateia
+sudo bash ./scripts/linux/install-enkrateia.sh
+```
+Installs binaries into `/opt/enkrateia/`, deploys `blocklists/permanent/` & `config/` into `/var/lib/enkrateia/` (`chmod 700` root-only), enables `enkrateia.service` (`systemd`), and creates `/usr/share/applications/enkrateia.desktop`.
+
+To cleanly uninstall on Linux and restore `/etc/hosts` & DNS:
+```bash
+sudo bash ./scripts/linux/uninstall-cleanup.sh
+```
 
 ### Build & Run Tests
 ```powershell

@@ -396,6 +396,16 @@ public sealed class WebUiBridge
                 return new { status = resp.Status };
             }
 
+            case "ipc.checkDomain":
+            {
+                string raw = payload.TryGetProperty("domain", out JsonElement dEl) ? (dEl.GetString() ?? string.Empty) : string.Empty;
+                IpcResponseEnvelope resp = await _ipcClient.SendAsync(
+                    new IpcRequestEnvelope(IpcCommandType.CheckDomainBlocked, RawDomainOrUrlToCheck: raw),
+                    connectTimeoutMs: 2500);
+                if (!resp.Success) throw new InvalidOperationException(resp.ErrorMessage ?? "Domain check failed.");
+                return new { lookup = resp.DomainLookup };
+            }
+
             case "updater.downloadAndInstall":
             {
                 string downloadUrl = payload.GetProperty("downloadUrl").GetString() ?? string.Empty;

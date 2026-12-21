@@ -129,6 +129,14 @@
                 </div>
               </div>
               <p class="card-desc" id="dashSinkholeText">Local DNS Sinkhole (IPv4 + IPv6) + VPN-Proof Browser URL Guard.</p>
+
+              <!-- Quick URL / Domain Blocklist Checker -->
+              <div class="domain-check-strip">
+                <input type="text" id="dashDomainCheckInput" class="input-text input-compact" placeholder="Check if a URL or domain is blocked..." />
+                <button class="btn btn-ghost btn-xs" id="btnDashDomainCheck">Check</button>
+              </div>
+              <div class="domain-check-result hidden" id="dashDomainCheckResult"></div>
+
               <div class="card-foot" id="dashBrowserGuardDetail">Universal Browser Guard active.</div>
             </div>
 

@@ -1,48 +1,59 @@
 (() => {
   'use strict';
 
-  // ==================== WEBVIEW2 RPC BRIDGE ====================
+  // ==================== DUAL CROSS-PLATFORM RPC BRIDGE (WebView2 on Windows + Photino on Linux) ====================
   let rpcSeq = 0;
   const pendingRpc = new Map();
+
+  function dispatchIncomingMessage(raw) {
+    let msg = raw;
+    if (typeof raw === 'string') {
+      try { msg = JSON.parse(raw); } catch { return; }
+    }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'rpcResponse' && msg.id && pendingRpc.has(msg.id)) {
+      const { resolve, reject } = pendingRpc.get(msg.id);
+      pendingRpc.delete(msg.id);
+      if (msg.ok) resolve(msg.data);
+      else reject(new Error(msg.error || 'Bridge error'));
+    } else if (msg.type === 'stateUpdate') {
+      handleStatePush(msg.payload);
+    } else if (msg.type === 'windowStateChanged') {
+      updateMaxIcon(!!msg.payload?.isMaximized);
+    } else if (msg.type === 'navigateToBuilder') {
+      const mode = msg.payload?.mode || 'study';
+      selectBuilderMode(mode);
+      switchView('builder');
+    } else if (msg.type === 'updateDownloadProgress') {
+      const pct = Math.max(0, Math.min(100, msg.payload?.percent || 0));
+      $('updateProgressWrap').classList.remove('hidden');
+      $('updateProgressFill').style.width = `${pct}%`;
+      $('updateProgressLabel').textContent = msg.payload?.status || `Downloading (${pct}%)...`;
+    }
+  }
 
   const bridge = {
     call(action, payload = {}) {
       return new Promise((resolve, reject) => {
-        if (!window.chrome || !window.chrome.webview) {
-          reject(new Error('WebView2 bridge unavailable.'));
-          return;
-        }
         const id = 'rpc_' + (++rpcSeq);
-        pendingRpc.set(id, { resolve, reject });
-        window.chrome.webview.postMessage({ id, action, payload });
+        const envelope = { id, action, payload };
+        if (window.chrome && window.chrome.webview) {
+          pendingRpc.set(id, { resolve, reject });
+          window.chrome.webview.postMessage(envelope);
+        } else if (window.external && typeof window.external.sendMessage === 'function') {
+          pendingRpc.set(id, { resolve, reject });
+          window.external.sendMessage(JSON.stringify(envelope));
+        } else {
+          reject(new Error('Desktop bridge unavailable.'));
+        }
       });
     }
   };
 
   if (window.chrome && window.chrome.webview) {
-    window.chrome.webview.addEventListener('message', (ev) => {
-      const msg = ev.data;
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'rpcResponse' && msg.id && pendingRpc.has(msg.id)) {
-        const { resolve, reject } = pendingRpc.get(msg.id);
-        pendingRpc.delete(msg.id);
-        if (msg.ok) resolve(msg.data);
-        else reject(new Error(msg.error || 'Bridge error'));
-      } else if (msg.type === 'stateUpdate') {
-        handleStatePush(msg.payload);
-      } else if (msg.type === 'windowStateChanged') {
-        updateMaxIcon(!!msg.payload?.isMaximized);
-      } else if (msg.type === 'navigateToBuilder') {
-        const mode = msg.payload?.mode || 'study';
-        selectBuilderMode(mode);
-        switchView('builder');
-      } else if (msg.type === 'updateDownloadProgress') {
-        const pct = Math.max(0, Math.min(100, msg.payload?.percent || 0));
-        $('updateProgressWrap').classList.remove('hidden');
-        $('updateProgressFill').style.width = `${pct}%`;
-        $('updateProgressLabel').textContent = msg.payload?.status || `Downloading (${pct}%)...`;
-      }
-    });
+    window.chrome.webview.addEventListener('message', (ev) => dispatchIncomingMessage(ev.data));
+  } else if (window.external && typeof window.external.receiveMessage === 'function') {
+    window.external.receiveMessage((msg) => dispatchIncomingMessage(msg));
   }
 
   // ==================== STATE ====================
@@ -826,7 +837,14 @@
             <button class="btn btn-primary btn-sm" id="btnReloadPerm" ${!idle ? 'disabled' : ''}>Reload Lists</button>
           </div>
         </div>
-        <div class="diag-summary mono">Folder: ${escHtml(s.permanentBlocklistsFolderPath || 'C:\\ProgramData\\Enkrateia\\blocklists\\permanent')}</div>`;
+        <div class="diag-summary mono" style="margin-bottom:14px">Folder: ${escHtml(s.permanentBlocklistsFolderPath || 'C:\\ProgramData\\Enkrateia\\blocklists\\permanent')}</div>
+
+        <div class="card-title" style="font-size:13px;margin-bottom:6px">Instant URL / Domain Blocklist Checker</div>
+        <div class="domain-check-strip" style="margin-top:0">
+          <input type="text" id="permDomainCheckInput" class="input-text" placeholder="Paste any URL or domain (e.g. https://topcineema.co/watch/123 or example.com)" />
+          <button class="btn btn-primary btn-sm" id="btnPermDomainCheck">Check Domain</button>
+        </div>
+        <div class="domain-check-result hidden" id="permDomainCheckResult"></div>`;
 
       $('btnOpenPermFolder').onclick = () => bridge.call('window.openPermanentFolder').catch(() => {});
       $('btnReloadPerm').onclick = async () => {
@@ -837,6 +855,10 @@
           renderCategoryTab();
         } catch (e) { showToast(e.message); }
       };
+      $('btnPermDomainCheck').onclick = () => runDomainCheck($('permDomainCheckInput'), $('permDomainCheckResult'));
+      $('permDomainCheckInput').addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') runDomainCheck($('permDomainCheckInput'), $('permDomainCheckResult'));
+      });
     } else if (tab === 'pending') {
       const items = state.pendingNewApps || [];
       box.innerHTML = `
@@ -1000,6 +1022,46 @@
   $('btnOpenRelease').onclick = () => {
     if (state.lastReleaseUrl) bridge.call('window.openExternalUrl', { url: state.lastReleaseUrl }).catch(() => {});
   };
+
+  // ==================== INSTANT URL / DOMAIN CHECKER ====================
+  async function runDomainCheck(inputEl, resultEl) {
+    const raw = (inputEl?.value || '').trim();
+    if (!raw) {
+      resultEl.classList.add('hidden');
+      return;
+    }
+
+    try {
+      const res = await bridge.call('ipc.checkDomain', { domain: raw });
+      const l = res?.lookup;
+      if (!l) return;
+
+      resultEl.classList.remove('hidden', 'is-blocked', 'is-not-found', 'is-allowlisted');
+      if (l.isAllowlisted) {
+        resultEl.classList.add('is-allowlisted');
+        resultEl.innerHTML = `<span class="chk-icon">✓</span><span><strong>Allowlisted — Not Blocked</strong> • ${escHtml(l.normalizedDomain)} (rule: <code>${escHtml(l.matchedRule)}</code>)</span>`;
+      } else if (l.isBlocked) {
+        resultEl.classList.add('is-blocked');
+        const label = l.source === 'Session' ? 'Blocked (Active Session)' : 'Blocked (Found in 24/7 Permanent Blocklist)';
+        resultEl.innerHTML = `<span class="chk-icon">✓</span><span><strong>${label}</strong> • rule: <code>${escHtml(l.matchedRule)}</code></span>`;
+      } else if (!l.isValidInput) {
+        resultEl.classList.add('is-not-found');
+        resultEl.innerHTML = `<span class="chk-icon">✕</span><span>${escHtml(l.message)}</span>`;
+      } else {
+        resultEl.classList.add('is-not-found');
+        resultEl.innerHTML = `<span class="chk-icon">✕</span><span><strong>Not Found</strong> — <code>${escHtml(l.normalizedDomain)}</code> is not blocked by Enkrateia.</span>`;
+      }
+    } catch (e) {
+      resultEl.classList.remove('hidden', 'is-blocked', 'is-allowlisted');
+      resultEl.classList.add('is-not-found');
+      resultEl.innerHTML = `<span class="chk-icon">✕</span><span>${escHtml(e.message)}</span>`;
+    }
+  }
+
+  $('btnDashDomainCheck').onclick = () => runDomainCheck($('dashDomainCheckInput'), $('dashDomainCheckResult'));
+  $('dashDomainCheckInput').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') runDomainCheck($('dashDomainCheckInput'), $('dashDomainCheckResult'));
+  });
 
   // ==================== INIT ====================
   syncSliderAndChips();

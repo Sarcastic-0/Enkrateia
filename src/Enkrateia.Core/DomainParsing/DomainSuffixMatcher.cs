@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using Enkrateia.Core.Models;
 
 namespace Enkrateia.Core.DomainParsing;
 
@@ -284,5 +285,113 @@ public sealed class DomainSuffixMatcher
         }
 
         return MatchHost(matchedHost);
+    }
+
+    /// <summary>
+    /// Performs an O(1) instant diagnostic lookup for any raw URL or domain against the active
+    /// Allowlist, Session Focus Blocklist, and 24/7 Permanent Blocklist, returning the exact matched rule.
+    /// </summary>
+    public DomainLookupResult LookupUrl(string? rawUrlOrDomain)
+    {
+        if (!TryExtractHostFromAddressBar(rawUrlOrDomain, out string normalized))
+        {
+            return new DomainLookupResult(
+                IsValidInput: false,
+                NormalizedDomain: string.Empty,
+                IsBlocked: false,
+                IsAllowlisted: false,
+                MatchedRule: null,
+                Source: "Invalid",
+                Message: "Enter a valid domain or URL (e.g., example.com or https://example.com/path).");
+        }
+
+        FrozenSet<string> allowlist = _allowlistDomains;
+        FrozenSet<string> permanent = _permanentDomains;
+        FrozenSet<string> session = _sessionDomains;
+        bool checkSession = _sessionBlockingActive && session.Count > 0;
+
+        string? matchedAllowlist = FindMatchedDomainOrParent(normalized, allowlist);
+        if (matchedAllowlist is not null)
+        {
+            return new DomainLookupResult(
+                IsValidInput: true,
+                NormalizedDomain: normalized,
+                IsBlocked: false,
+                IsAllowlisted: true,
+                MatchedRule: matchedAllowlist,
+                Source: "Allowlist",
+                Message: $"Allowlisted — Not Blocked (matched allowlist rule: {matchedAllowlist})");
+        }
+
+        if (checkSession)
+        {
+            string? matchedSession = FindMatchedDomainOrParent(normalized, session);
+            if (matchedSession is not null)
+            {
+                return new DomainLookupResult(
+                    IsValidInput: true,
+                    NormalizedDomain: normalized,
+                    IsBlocked: true,
+                    IsAllowlisted: false,
+                    MatchedRule: matchedSession,
+                    Source: "Session",
+                    Message: $"Blocked (Active Session) — matched rule: {matchedSession}");
+            }
+        }
+
+        string? matchedPermanent = FindMatchedDomainOrParent(normalized, permanent);
+        if (matchedPermanent is not null)
+        {
+            return new DomainLookupResult(
+                IsValidInput: true,
+                NormalizedDomain: normalized,
+                IsBlocked: true,
+                IsAllowlisted: false,
+                MatchedRule: matchedPermanent,
+                Source: "Permanent24x7",
+                Message: $"Blocked (Found in 24/7 Permanent Blocklist) — matched rule: {matchedPermanent}");
+        }
+
+        return new DomainLookupResult(
+            IsValidInput: true,
+            NormalizedDomain: normalized,
+            IsBlocked: false,
+            IsAllowlisted: false,
+            MatchedRule: null,
+            Source: "NotFound",
+            Message: $"Not Found — {normalized} is not blocked by Enkrateia.");
+    }
+
+    private static string? FindMatchedDomainOrParent(string normalizedHost, FrozenSet<string> domainSet)
+    {
+        if (domainSet.Count == 0 || string.IsNullOrWhiteSpace(normalizedHost))
+        {
+            return null;
+        }
+
+        string current = normalizedHost.TrimEnd('.');
+        while (true)
+        {
+            if (domainSet.Contains(current))
+            {
+                return current;
+            }
+
+            int dot = current.IndexOf('.');
+            if (dot < 0)
+            {
+                break;
+            }
+
+            string parent = current[(dot + 1)..];
+            if (parent.IndexOf('.') < 0)
+            {
+                break;
+            }
+
+            current = parent;
+        }
+
+        return null;
     }
 }
