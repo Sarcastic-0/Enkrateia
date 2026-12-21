@@ -75,6 +75,7 @@
     usagePeriodDays: 1,
     lastReleaseUrl: null,
     lastDownloadAssetUrl: null,
+    updateCheckExecuted: false,
     // 3-Mode Session Builder state
     builderMode: 'study', // 'study' | 'work' | 'gaming'
     totalFocusMinutes: 240,
@@ -198,7 +199,6 @@
   function toggleSidebar() {
     setSidebarCollapsed(!$('appSidebar').classList.contains('collapsed'));
   }
-  $('btnToggleSidebar').onclick = toggleSidebar;
   $('btnBrandToggleSidebar').onclick = toggleSidebar;
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
@@ -439,6 +439,9 @@
 
     if (s.currentAppVersion) {
       $('appVersionBadge').textContent = `v${s.currentAppVersion}`;
+      if (!state.updateCheckExecuted) {
+        $('updateStatusText').textContent = `Enkrateia v${s.currentAppVersion} installed. Click "Check for Updates" in IDLE to check GitHub Releases.`;
+      }
     }
 
     // Maintenance readout
@@ -1102,6 +1105,7 @@
 
   $('btnCheckUpdates').onclick = async () => {
     try {
+      state.updateCheckExecuted = true;
       $('btnCheckUpdates').disabled = true;
       $('btnOpenRelease').classList.add('hidden');
       $('btnDownloadInstallUpdate').classList.add('hidden');
