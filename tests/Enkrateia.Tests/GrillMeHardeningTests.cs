@@ -126,9 +126,9 @@ public sealed class GrillMeHardeningTests
 
             // In IDLE: setting GitHub repo URL succeeds and persists
             IpcResponseEnvelope setUrlResp = await coordinator.HandleIpcRequestAsync(
-                new IpcRequestEnvelope(IpcCommandType.SetUpdateRepoUrl, UpdateRepoUrl: "https://github.com/maher/Enkrateia"));
+                new IpcRequestEnvelope(IpcCommandType.SetUpdateRepoUrl, UpdateRepoUrl: "https://github.com/example-owner/Enkrateia"));
             Assert.True(setUrlResp.Success);
-            Assert.Equal("https://github.com/maher/Enkrateia", setUrlResp.Status?.UpdateRepoUrl);
+            Assert.Equal("https://github.com/example-owner/Enkrateia", setUrlResp.Status?.UpdateRepoUrl);
 
             // Start a 30-minute Study Locked session
             var plan = new SessionPlan([new SessionBlock(0, SessionBlockKind.Study, TimeSpan.FromMinutes(30))], TimeSpan.FromMinutes(45));
@@ -177,10 +177,10 @@ public sealed class GrillMeHardeningTests
     }
 
     [Theory]
-    [InlineData("https://github.com/Maher/Enkrateia", "https://api.github.com/repos/Maher/Enkrateia/releases/latest")]
-    [InlineData("https://github.com/Maher/Enkrateia.git", "https://api.github.com/repos/Maher/Enkrateia/releases/latest")]
-    [InlineData("Maher/Enkrateia", "https://api.github.com/repos/Maher/Enkrateia/releases/latest")]
-    [InlineData("https://github.com/Maher/Enkrateia/releases", "https://api.github.com/repos/Maher/Enkrateia/releases/latest")]
+    [InlineData("https://github.com/example-owner/Enkrateia", "https://api.github.com/repos/example-owner/Enkrateia/releases/latest")]
+    [InlineData("https://github.com/example-owner/Enkrateia.git", "https://api.github.com/repos/example-owner/Enkrateia/releases/latest")]
+    [InlineData("example-owner/Enkrateia", "https://api.github.com/repos/example-owner/Enkrateia/releases/latest")]
+    [InlineData("https://github.com/example-owner/Enkrateia/releases", "https://api.github.com/repos/example-owner/Enkrateia/releases/latest")]
     public void GitHubReleaseUpdater_NormalizesRepoUrlsToLatestReleaseApi(string input, string expectedApiUrl)
     {
         Assert.True(GitHubReleaseUpdater.TryBuildLatestReleaseApiUrl(input, out string apiUrl));
@@ -203,9 +203,9 @@ public sealed class GrillMeHardeningTests
         const string sampleJson = """
         {
           "tag_name": "v2.2.0",
-          "html_url": "https://github.com/Maher/Enkrateia/releases/tag/v2.2.0",
+          "html_url": "https://github.com/example-owner/Enkrateia/releases/tag/v2.2.0",
           "assets": [
-            { "name": "Enkrateia-win-x64.zip", "browser_download_url": "https://github.com/Maher/Enkrateia/releases/download/v2.2.0/Enkrateia-win-x64.zip" }
+            { "name": "Enkrateia-win-x64.zip", "browser_download_url": "https://github.com/example-owner/Enkrateia/releases/download/v2.2.0/Enkrateia-win-x64.zip" }
           ]
         }
         """;
@@ -213,8 +213,8 @@ public sealed class GrillMeHardeningTests
         UpdateCheckResult result = GitHubReleaseUpdater.ParseReleaseJson(sampleJson, "2.0.0");
         Assert.True(result.UpdateAvailable);
         Assert.Equal("v2.2.0", result.LatestVersion);
-        Assert.Equal("https://github.com/Maher/Enkrateia/releases/tag/v2.2.0", result.ReleaseNotesUrl);
-        Assert.Equal("https://github.com/Maher/Enkrateia/releases/download/v2.2.0/Enkrateia-win-x64.zip", result.DownloadAssetUrl);
+        Assert.Equal("https://github.com/example-owner/Enkrateia/releases/tag/v2.2.0", result.ReleaseNotesUrl);
+        Assert.Equal("https://github.com/example-owner/Enkrateia/releases/download/v2.2.0/Enkrateia-win-x64.zip", result.DownloadAssetUrl);
     }
 
     private static byte[] BuildQuery(ushort txId, string domain, ushort qType)

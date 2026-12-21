@@ -37,6 +37,26 @@ public sealed class GitHubReleaseUpdater
     public static string GetCurrentVersionString() => CurrentAppVersion;
 
     /// <summary>
+    /// True only for HTTPS release-asset URLs hosted on github.com or *.githubusercontent.com.
+    /// Guards the privileged in-place updater against arbitrary download hosts.
+    /// </summary>
+    public static bool IsTrustedReleaseDownloadUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !uri.IsDefaultPort)
+        {
+            return false;
+        }
+
+        string host = uri.Host;
+        return host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+               host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Parses 'https://github.com/owner/repo' (or 'owner/repo') into the GitHub Releases latest API URL.
     /// </summary>
     public static bool TryBuildLatestReleaseApiUrl(string? repoUrl, out string apiUrl)

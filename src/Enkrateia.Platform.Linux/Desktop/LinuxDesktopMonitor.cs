@@ -60,8 +60,7 @@ public sealed partial class LinuxDesktopMonitor
 
         // 1. PulseAudio / PipeWire-Pulse: check for any RUNNING sink-input stream
         string? pactl = TryRunQuick("pactl", 500, "list", "sink-inputs");
-        if (!string.IsNullOrEmpty(pactl) &&
-            pactl.Contains("State: RUNNING", StringComparison.OrdinalIgnoreCase))
+        if (HasUncorkedSinkInput(pactl))
         {
             return true;
         }
@@ -75,6 +74,16 @@ public sealed partial class LinuxDesktopMonitor
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Parses `pactl list sink-inputs`: a playing stream is a sink input whose property is `Corked: no`
+    /// (sink inputs never expose `State: RUNNING`; that field belongs to sinks).
+    /// </summary>
+    public static bool HasUncorkedSinkInput(string? pactlSinkInputsOutput)
+    {
+        if (string.IsNullOrWhiteSpace(pactlSinkInputsOutput)) return false;
+        return Regex.IsMatch(pactlSinkInputsOutput, @"^\s*Corked:\s*no\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
     }
 
     public (string? ExecutableName, string? DisplayName) CaptureForegroundApp()
@@ -122,12 +131,16 @@ public sealed partial class LinuxDesktopMonitor
 
             using Process? proc = Process.Start(psi);
             if (proc is null) return null;
+            // Drain both pipes concurrently so large output can never block the child and cause a false timeout.
+            Task<string> stdout = proc.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = proc.StandardError.ReadToEndAsync();
             if (!proc.WaitForExit(timeoutMs))
             {
-                try { proc.Kill(); } catch { }
+                try { proc.Kill(true); } catch { }
                 return null;
             }
-            return proc.ExitCode == 0 ? proc.StandardOutput.ReadToEnd().Trim() : null;
+            Task.WaitAll(new Task[] { stdout, stderr }, 500);
+            return proc.ExitCode == 0 && stdout.IsCompletedSuccessfully ? stdout.Result.Trim() : null;
         }
         catch
         {

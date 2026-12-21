@@ -103,7 +103,7 @@ public sealed class UrlCheckerAndLinuxPlatformTests
             const string vdf = """
             "libraryfolders"
             {
-              "0" { "path" "/home/maher/.local/share/Steam" }
+              "0" { "path" "/home/user/.local/share/Steam" }
               "1" { "path" "/mnt/games/SteamLibrary" }
             }
             """;

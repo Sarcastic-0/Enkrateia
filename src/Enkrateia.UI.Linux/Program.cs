@@ -339,9 +339,14 @@ public static class Program
             case "updater.downloadAndInstall":
             {
                 string downloadUrl = payload.GetProperty("downloadUrl").GetString() ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(downloadUrl) || !downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                if (!GitHubReleaseUpdater.IsTrustedReleaseDownloadUrl(downloadUrl))
                 {
                     throw new InvalidOperationException("Valid HTTPS GitHub release .tar.gz URL is required.");
+                }
+
+                if ((_lastStatus?.State ?? EnforcementState.Idle) != EnforcementState.Idle)
+                {
+                    throw new InvalidOperationException("Updates can only be installed while Enkrateia is in IDLE.");
                 }
 
                 await DownloadAndLaunchLinuxUpdateAsync(window, downloadUrl).ConfigureAwait(false);
@@ -355,7 +360,12 @@ public static class Program
             case "window.openExternalUrl":
                 if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("url", out JsonElement u))
                 {
-                    OpenXdg(u.GetString());
+                    string? ext = u.GetString();
+                    if (ext is not null &&
+                        (ext.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || ext.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        OpenXdg(ext);
+                    }
                 }
                 return new { done = true };
 
@@ -573,8 +583,10 @@ public static class Program
 
     private static async Task DownloadAndLaunchLinuxUpdateAsync(PhotinoWindow window, string downloadUrl)
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), "enkrateia-update");
+        // Private per-user staging dir (0700) so no other local user can swap the tarball before the root updater runs.
+        string tempDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "enkrateia-update");
         Directory.CreateDirectory(tempDir);
+        if (OperatingSystem.IsLinux()) try { File.SetUnixFileMode(tempDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); } catch { }
         string tarPath = Path.Combine(tempDir, "enkrateia-linux.tar.gz");
 
         PostEvent(window, "updateDownloadProgress", new { percent = 5, status = "Connecting to GitHub Releases..." });
@@ -672,7 +684,7 @@ public static class Program
     {
         try
         {
-            var psi = new ProcessStartInfo { FileName = command, RedirectStandardOutput = true, UseShellExecute = false };
+            var psi = new ProcessStartInfo { FileName = command, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (string a in args) psi.ArgumentList.Add(a);
             using Process? p = Process.Start(psi);
             if (p is null) return null;

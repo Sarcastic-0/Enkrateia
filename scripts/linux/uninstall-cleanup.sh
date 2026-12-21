@@ -32,7 +32,8 @@ fi
 resolvectl flush-caches 2>/dev/null || true
 
 echo "[4/4] Removing /opt/enkrateia and desktop launcher..."
-rm -rf /opt/enkrateia /run/enkrateia /usr/share/applications/enkrateia.desktop
+rm -rf /opt/enkrateia /run/enkrateia /usr/share/applications/enkrateia.desktop /etc/xdg/autostart/enkrateia.desktop
+pkill -f "Enkrateia.UI.Linux" 2>/dev/null || true
 
 echo ""
 echo "Clean uninstall complete! (/var/lib/enkrateia was preserved; remove manually if desired.)"

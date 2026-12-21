@@ -426,9 +426,15 @@ public sealed class WebUiBridge
             case "updater.downloadAndInstall":
             {
                 string downloadUrl = payload.GetProperty("downloadUrl").GetString() ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(downloadUrl) || !downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                if (!GitHubReleaseUpdater.IsTrustedReleaseDownloadUrl(downloadUrl))
                 {
                     throw new InvalidOperationException("Valid HTTPS GitHub release .zip URL is required.");
+                }
+
+                IpcResponseEnvelope stateResp = await _ipcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.GetStatus), connectTimeoutMs: 3000);
+                if (stateResp.Status?.State != EnforcementState.Idle)
+                {
+                    throw new InvalidOperationException("Updates can only be installed while Enkrateia is in IDLE.");
                 }
 
                 await DownloadAndLaunchInPlaceUpdateAsync(downloadUrl);

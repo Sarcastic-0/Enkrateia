@@ -99,7 +99,9 @@ public sealed class UnixDomainSocketIpcServer : IAsyncDisposable
 
         try
         {
-            string? line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            readCts.CancelAfter(TimeSpan.FromSeconds(30));
+            string? line = await ReadBoundedLineAsync(reader, MaxRequestChars, readCts.Token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(line)) return;
 
             IpcRequestEnvelope? request = JsonSerializer.Deserialize<IpcRequestEnvelope>(line, JsonOptions);
@@ -120,6 +122,23 @@ public sealed class UnixDomainSocketIpcServer : IAsyncDisposable
             catch
             {
             }
+        }
+    }
+
+    public const int MaxRequestChars = 1024 * 1024;
+
+    /// <summary>Reads one newline-terminated line, rejecting anything longer than <paramref name="maxChars"/> (local DoS guard).</summary>
+    public static async Task<string?> ReadBoundedLineAsync(TextReader reader, int maxChars, CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        char[] one = new char[1];
+        while (true)
+        {
+            int n = await reader.ReadAsync(one.AsMemory(0, 1), ct).ConfigureAwait(false);
+            if (n == 0) return sb.Length == 0 ? null : sb.ToString();
+            if (one[0] == '\n') return sb.ToString().TrimEnd('\r');
+            if (sb.Length >= maxChars) throw new InvalidDataException("IPC request exceeds maximum allowed size.");
+            sb.Append(one[0]);
         }
     }
 
