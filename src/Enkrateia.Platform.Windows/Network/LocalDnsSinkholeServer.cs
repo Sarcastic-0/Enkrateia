@@ -24,7 +24,7 @@ public sealed class LocalDnsSinkholeServer : IAsyncDisposable
     public const int Edns0BufferSizeBytes = 4096;
     public const int MinCacheTtlSeconds = 30;
     public const int MaxCacheTtlSeconds = 300;
-    public const int UpstreamTimeoutMilliseconds = 1500;
+    public const int UpstreamTimeoutMilliseconds = 3000;
     public const int MaxConcurrentUpstreamForwards = 64;
     private const int MaxCacheEntries = 12_000;
 
@@ -535,54 +535,36 @@ public sealed class LocalDnsSinkholeServer : IAsyncDisposable
         try
         {
             IPEndPoint[] upstreams = _effectiveUpstreamResolvers;
-            foreach (IPEndPoint upstream in upstreams)
+            if (upstreams.Length == 0)
             {
-                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(UpstreamTimeoutMilliseconds));
+                return null;
+            }
 
-                try
+            // High-latency 4G resilience: parallel race across upstreams with 3000ms timeout + 1 retry on transient drop
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                using var raceCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                raceCts.CancelAfter(TimeSpan.FromMilliseconds(UpstreamTimeoutMilliseconds));
+
+                var tasks = upstreams
+                    .Select(u => QuerySingleUpstreamAsync(requestPacket, u, useTcp, raceCts.Token))
+                    .ToList();
+
+                while (tasks.Count > 0)
                 {
-                    if (!useTcp)
+                    Task<byte[]?> finished = await Task.WhenAny(tasks).ConfigureAwait(false);
+                    tasks.Remove(finished);
+                    byte[]? reply = await finished.ConfigureAwait(false);
+                    if (reply is not null)
                     {
-                        byte[]? udpResponse = await ForwardUdpSingleAsync(requestPacket, upstream, timeoutCts.Token).ConfigureAwait(false);
-                        if (udpResponse is { Length: >= 12 })
-                        {
-                            ushort flags = BinaryPrimitives.ReadUInt16BigEndian(udpResponse.AsSpan(2, 2));
-                            bool isTruncated = (flags & 0x0200) != 0;
-                            int rcode = flags & 0x000F;
-
-                            if (rcode is 2 or 5)
-                            {
-                                continue;
-                            }
-
-                            if (!isTruncated)
-                            {
-                                return udpResponse;
-                            }
-                        }
-                    }
-
-                    byte[]? tcpResponse = await ForwardTcpSingleAsync(requestPacket, upstream, timeoutCts.Token).ConfigureAwait(false);
-                    if (tcpResponse is { Length: >= 12 })
-                    {
-                        ushort flags = BinaryPrimitives.ReadUInt16BigEndian(tcpResponse.AsSpan(2, 2));
-                        int rcode = flags & 0x000F;
-                        if (rcode is 2 or 5)
-                        {
-                            continue;
-                        }
-                        return tcpResponse;
+                        await raceCts.CancelAsync().ConfigureAwait(false);
+                        return reply;
                     }
                 }
-                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+
+                if (token.IsCancellationRequested)
                 {
-                }
-                catch (SocketException)
-                {
-                }
-                catch (IOException)
-                {
+                    break;
                 }
             }
 
@@ -592,6 +574,49 @@ public sealed class LocalDnsSinkholeServer : IAsyncDisposable
         {
             _upstreamConcurrencyGate.Release();
         }
+    }
+
+    private static async Task<byte[]?> QuerySingleUpstreamAsync(
+        byte[] requestPacket,
+        IPEndPoint upstream,
+        bool useTcp,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (!useTcp)
+            {
+                byte[]? udpResponse = await ForwardUdpSingleAsync(requestPacket, upstream, ct).ConfigureAwait(false);
+                if (udpResponse is { Length: >= 12 })
+                {
+                    ushort flags = BinaryPrimitives.ReadUInt16BigEndian(udpResponse.AsSpan(2, 2));
+                    bool isTruncated = (flags & 0x0200) != 0;
+                    int rcode = flags & 0x000F;
+                    if (rcode is 2 or 5) return null;
+                    if (!isTruncated) return udpResponse;
+                }
+            }
+
+            byte[]? tcpResponse = await ForwardTcpSingleAsync(requestPacket, upstream, ct).ConfigureAwait(false);
+            if (tcpResponse is { Length: >= 12 })
+            {
+                ushort flags = BinaryPrimitives.ReadUInt16BigEndian(tcpResponse.AsSpan(2, 2));
+                int rcode = flags & 0x000F;
+                if (rcode is 2 or 5) return null;
+                return tcpResponse;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (SocketException)
+        {
+        }
+        catch (IOException)
+        {
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -83,6 +83,42 @@ public sealed class LinuxNetworkBlocker : INetworkBlocker
         CancellationToken cancellationToken = default)
     {
         await FlushDnsCacheAsync(cancellationToken).ConfigureAwait(false);
-        return (true, "Linux /etc/hosts + resolvectl healthy", 0);
+
+        // Live UDP DNS reachability probe (1.1.1.1:53 -> 8.8.8.8:53)
+        byte[] probeQuery =
+        [
+            0xAB, 0xCD, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x0A, (byte)'c', (byte)'l', (byte)'o', (byte)'u', (byte)'d', (byte)'f', (byte)'l', (byte)'a', (byte)'r', (byte)'e',
+            0x03, (byte)'c', (byte)'o', (byte)'m', 0x00, 0x00, 0x01, 0x00, 0x01
+        ];
+
+        string[] resolvers = ["1.1.1.1", "8.8.8.8"];
+        foreach (string ip in resolvers)
+        {
+            try
+            {
+                using var udp = new System.Net.Sockets.Socket(
+                    System.Net.Sockets.AddressFamily.InterNetwork,
+                    System.Net.Sockets.SocketType.Dgram,
+                    System.Net.Sockets.ProtocolType.Udp);
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
+
+                var sw = Stopwatch.StartNew();
+                await udp.ConnectAsync(System.Net.IPAddress.Parse(ip), 53, timeoutCts.Token).ConfigureAwait(false);
+                await udp.SendAsync(probeQuery, System.Net.Sockets.SocketFlags.None, timeoutCts.Token).ConfigureAwait(false);
+                byte[] buf = new byte[512];
+                int n = await udp.ReceiveAsync(buf, System.Net.Sockets.SocketFlags.None, timeoutCts.Token).ConfigureAwait(false);
+                if (n >= 12)
+                {
+                    return (true, $"Linux /etc/hosts intact • Upstream DNS {ip} OK ({sw.ElapsedMilliseconds}ms)", 0);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return (true, "Linux /etc/hosts intact • Upstream DNS probe timed out (offline/firewalled)", 0);
     }
 }

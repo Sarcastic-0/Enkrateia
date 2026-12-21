@@ -36,6 +36,9 @@ public partial class MainWindow : Window
 
     private ServiceStatusDto? _lastStatus;
     private bool _wakeUpGateOpen;
+    private bool _startupGateEvaluated;
+    private DateTimeOffset _lastIdleSampleWallUtc = DateTimeOffset.UtcNow;
+    private long _lastIdleSampleMonotonicMs = Environment.TickCount64;
     private long _lastHandledAlertSequenceId = -1;
     private bool _onboardingPromptShown;
     private bool _explicitExitRequested;
@@ -412,6 +415,18 @@ public partial class MainWindow : Window
         _trayIcon.SetAllowQuitUi(!sessionBlocksActive);
         _dormancyTracker.DormancyThresholdMinutes = s.WakeUpDormancyMinutes;
 
+        // Trigger Wake-Up Intent Gate once on fresh boot/login (when auto-started --minimized in IDLE)
+        if (!_startupGateEvaluated && s.IsOnboardingCompleted)
+        {
+            _startupGateEvaluated = true;
+            bool launchedOnLogin = Environment.GetCommandLineArgs()
+                .Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
+            if (launchedOnLogin && _dormancyTracker.EvaluateStartupTrigger(s.State))
+            {
+                Dispatcher.BeginInvoke(ShowWakeUpIntentGateOnUiThread);
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(s.PermanentBlocklistsFolderPath) &&
             (!string.Equals(_loadedPermanentFolderPath, s.PermanentBlocklistsFolderPath, StringComparison.OrdinalIgnoreCase) ||
              _lastSyncedPermanentDomainCount != s.PermanentBlockedDomainCount))
@@ -512,8 +527,20 @@ public partial class MainWindow : Window
 
     private void OnUserIdleSampled(TimeSpan userIdleDuration)
     {
+        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+        long nowMonoMs = Environment.TickCount64;
+        TimeSpan wallStep = nowUtc - _lastIdleSampleWallUtc;
+        TimeSpan monoStep = TimeSpan.FromMilliseconds(Math.Max(0, nowMonoMs - _lastIdleSampleMonotonicMs));
+        _lastIdleSampleWallUtc = nowUtc;
+        _lastIdleSampleMonotonicMs = nowMonoMs;
+
         EnforcementState currentState = _lastStatus?.State ?? EnforcementState.Idle;
-        DormancyTickResult res = _dormancyTracker.EvaluateSample(userIdleDuration, currentState, DateTimeOffset.UtcNow);
+        DormancyTickResult res = _dormancyTracker.EvaluateSampleWithWallJump(
+            userIdleDuration,
+            wallStep,
+            monoStep,
+            currentState,
+            nowUtc);
         if (res.ShouldShowWakeUpGate)
         {
             Dispatcher.BeginInvoke(ShowWakeUpIntentGateOnUiThread);

@@ -358,7 +358,7 @@ public sealed class WebUiBridge
 
             case "ipc.runSelfHealDiagnostics":
             {
-                IpcResponseEnvelope resp = await _ipcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.RunSelfHealDiagnostics), connectTimeoutMs: 12000);
+                IpcResponseEnvelope resp = await _ipcClient.SendAsync(new IpcRequestEnvelope(IpcCommandType.RunSelfHealDiagnostics), connectTimeoutMs: 20000);
                 if (!resp.Success) throw new InvalidOperationException(resp.ErrorMessage ?? "Self-Heal diagnostics failed.");
                 if (resp.Status is not null) _window.ApplyStatusSnapshot(resp.Status);
                 return new { report = resp.DiagnosticsReport, status = resp.Status };

@@ -83,6 +83,16 @@ public sealed class NamedPipeIpcServer : IAsyncDisposable
                     }
 
                     await PipeFrameCodec.WriteFrameAsync(serverStream, response, token).ConfigureAwait(false);
+                    try
+                    {
+                        if (serverStream.IsConnected)
+                        {
+                            serverStream.WaitForPipeDrain();
+                        }
+                    }
+                    catch
+                    {
+                    }
                 }
 
                 if (serverStream.IsConnected)

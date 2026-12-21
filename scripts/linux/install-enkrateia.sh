@@ -111,8 +111,13 @@ if command -v resolvectl >/dev/null 2>&1 && systemctl is-active --quiet systemd-
   resolvectl flush-caches 2>/dev/null || true
 fi
 
-echo "[6/6] Creating desktop application launcher (${DESKTOP_FILE})..."
-mkdir -p /usr/share/applications
+echo "[6/6] Creating desktop application launcher & XDG login autostart..."
+mkdir -p /usr/share/applications /etc/xdg/autostart "${INSTALL_DIR}/scripts/linux"
+if [[ -f "${SCRIPT_DIR}/update-enkrateia.sh" ]]; then
+  cp -f "${SCRIPT_DIR}/update-enkrateia.sh" "${INSTALL_DIR}/scripts/linux/update-enkrateia.sh"
+  chmod +x "${INSTALL_DIR}/scripts/linux/update-enkrateia.sh"
+fi
+
 cat > "${DESKTOP_FILE}" <<EOF
 [Desktop Entry]
 Type=Application
@@ -122,6 +127,17 @@ Exec=${INSTALL_DIR}/Enkrateia.UI.Linux
 Icon=${INSTALL_DIR}/WebUI/enkrateia-logo.png
 Terminal=false
 Categories=Utility;Education;
+EOF
+
+cat > /etc/xdg/autostart/enkrateia.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Enkrateia
+Comment=Enkrateia Focus & Wake-Up Intentionality Gate
+Exec=${INSTALL_DIR}/Enkrateia.UI.Linux --autostart
+Icon=${INSTALL_DIR}/WebUI/enkrateia-logo.png
+Terminal=false
+X-GNOME-Autostart-enabled=true
 EOF
 
 echo ""

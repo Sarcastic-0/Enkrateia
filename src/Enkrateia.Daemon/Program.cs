@@ -45,6 +45,8 @@ public static class Program
                 services.AddSingleton<INetworkBlocker, LinuxNetworkBlocker>();
                 services.AddSingleton<IValorantStateDetector, NullValorantStateDetector>();
                 services.AddSingleton<IGameScanner, LinuxGameScanner>();
+                services.AddSingleton<IInstalledAppScanner, LinuxInstalledAppScanner>();
+                services.AddSingleton<NewInstallDetector>();
                 services.AddSingleton<ITamperGuard, LinuxTamperGuard>();
                 services.AddSingleton<SelfMaintenanceService>();
                 services.AddSingleton<EnkrateiaCoordinator>();

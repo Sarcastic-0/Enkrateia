@@ -26,11 +26,11 @@ public static class PipeFrameCodec
             throw new InvalidOperationException($"IPC frame size {utf8.Length} exceeds {MaxFrameBytes} byte maximum.");
         }
 
-        byte[] header = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(header, utf8.Length);
+        byte[] frame = new byte[4 + utf8.Length];
+        BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(0, 4), utf8.Length);
+        Buffer.BlockCopy(utf8, 0, frame, 4, utf8.Length);
 
-        await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(utf8, cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -117,7 +117,7 @@ public sealed class NamedPipeIpcClient
 
                     return response ?? new IpcResponseEnvelope(false, "Empty IPC response from Enkrateia.Service.");
                 }
-                catch (Exception ex) when (attempt == 1 && ex is TimeoutException or IOException && !cancellationToken.IsCancellationRequested)
+                catch (Exception ex) when (attempt == 1 && ex is TimeoutException or IOException or EndOfStreamException && !cancellationToken.IsCancellationRequested)
                 {
                     lastException = ex;
                     await Task.Delay(120, cancellationToken).ConfigureAwait(false);

@@ -29,6 +29,9 @@
       $('updateProgressWrap').classList.remove('hidden');
       $('updateProgressFill').style.width = `${pct}%`;
       $('updateProgressLabel').textContent = msg.payload?.status || `Downloading (${pct}%)...`;
+    } else if (msg.type === 'showWakeUpGate') {
+      $('gateSkipPanel').classList.add('hidden');
+      $('wakeUpGateModal').classList.remove('hidden');
     }
   }
 
@@ -1062,6 +1065,26 @@
   $('dashDomainCheckInput').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') runDomainCheck($('dashDomainCheckInput'), $('dashDomainCheckResult'));
   });
+
+  // Shared Wake-Up Intent Gate Modal handlers (Linux Photino parity)
+  async function resolveWebWakeUpGate(choice, skipMinutes) {
+    $('wakeUpGateModal').classList.add('hidden');
+    try {
+      await bridge.call('gate.resolve', { choice, skipMinutes });
+    } catch (e) { showToast(e.message); }
+  }
+  $('gateBtnStudy').onclick = () => resolveWebWakeUpGate('study', 0);
+  $('gateBtnWork').onclick = () => resolveWebWakeUpGate('work', 0);
+  $('gateBtnGaming').onclick = () => resolveWebWakeUpGate('gaming', 0);
+  $('gateBtnSkipToggle').onclick = () => $('gateSkipPanel').classList.toggle('hidden');
+  $('gateSkipSlider').addEventListener('input', (e) => {
+    const mins = Math.max(15, Math.min(90, parseInt(e.target.value, 10) || 30));
+    $('gateSkipVal').textContent = formatMinsHuman(mins);
+  });
+  $('gateBtnConfirmSkip').onclick = () => {
+    const mins = Math.max(15, Math.min(90, parseInt($('gateSkipSlider').value, 10) || 30));
+    resolveWebWakeUpGate('skip', mins);
+  };
 
   // ==================== INIT ====================
   syncSliderAndChips();

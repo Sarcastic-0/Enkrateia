@@ -122,6 +122,60 @@ public sealed class DormancyStateTracker
     }
 
     /// <summary>
+    /// Evaluates whether the Wake-Up Intent Gate should appear immediately on fresh PC boot / user login.
+    /// Triggers only in IDLE when the gate is enabled (DormancyThresholdMinutes &gt; 0).
+    /// </summary>
+    public bool EvaluateStartupTrigger(EnforcementState currentEnforcementState)
+    {
+        lock (_sync)
+        {
+            if (currentEnforcementState != EnforcementState.Idle || _thresholdMinutes <= 0)
+            {
+                return false;
+            }
+
+            if (_phase == DormancyPhase.GatePending)
+            {
+                return false;
+            }
+
+            _phase = DormancyPhase.GatePending;
+            _skipExpiresUtc = null;
+            _awayStartedUtc = null;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Evaluates a periodic sample plus wall-clock vs monotonic-clock drift to detect OS sleep/suspend resume
+    /// cleanly on both Windows and Linux (even when OS power events are unavailable).
+    /// </summary>
+    public DormancyTickResult EvaluateSampleWithWallJump(
+        TimeSpan userIdleDuration,
+        TimeSpan wallClockElapsedSinceLastTick,
+        TimeSpan monotonicElapsedSinceLastTick,
+        EnforcementState currentEnforcementState,
+        DateTimeOffset utcNow)
+    {
+        lock (_sync)
+        {
+            if (currentEnforcementState == EnforcementState.Idle && _thresholdMinutes > 0)
+            {
+                TimeSpan sleepGap = wallClockElapsedSinceLastTick - monotonicElapsedSinceLastTick;
+                if (sleepGap >= TimeSpan.FromMinutes(_thresholdMinutes) && _phase != DormancyPhase.GatePending)
+                {
+                    _phase = DormancyPhase.GatePending;
+                    _skipExpiresUtc = null;
+                    _awayStartedUtc = null;
+                    return new DormancyTickResult(_phase, ShouldShowWakeUpGate: true, TimeSpan.Zero);
+                }
+            }
+        }
+
+        return EvaluateSample(userIdleDuration, currentEnforcementState, utcNow);
+    }
+
+    /// <summary>
     /// Called when Windows suspends or the user locks their workstation.
     /// </summary>
     public void OnSystemSuspendOrLock(DateTimeOffset utcNow)

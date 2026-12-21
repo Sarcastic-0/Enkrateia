@@ -1,8 +1,13 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Enkrateia.Core.Ipc;
 using Enkrateia.Core.Models;
+using Enkrateia.Core.Scheduling;
+using Enkrateia.Core.Updating;
+using Enkrateia.Platform.Linux.Desktop;
 using Enkrateia.Platform.Linux.Ipc;
 using Photino.NET;
 
@@ -24,13 +29,23 @@ public static class Program
     private static readonly UnixDomainSocketIpcClient IpcClient = new(
         Environment.GetEnvironmentVariable("ENKRATEIA_SOCKET_PATH") ?? UnixDomainSocketIpcServer.DefaultSocketPath);
 
+    private static readonly DormancyStateTracker DormancyTracker = new();
+    private static readonly LinuxDesktopMonitor DesktopMonitor = new();
+    private static readonly object UsageLock = new();
+    private static readonly Dictionary<string, (string Display, int Seconds)> PendingUsage = new(StringComparer.OrdinalIgnoreCase);
+
     private static long _lastAlertSeq = -1;
     private static ServiceStatusDto? _lastStatus;
     private static bool _connected;
+    private static bool _startupGateEvaluated;
+    private static bool _launchedOnAutostart;
+    private static DateTimeOffset _lastSampleWallUtc = DateTimeOffset.UtcNow;
+    private static long _lastSampleMonoMs = Environment.TickCount64;
 
     [STAThread]
     public static void Main(string[] args)
     {
+        _launchedOnAutostart = args.Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
         string indexPath = Path.Combine(AppContext.BaseDirectory, "WebUI", "index.html");
         string iconPath = Path.Combine(AppContext.BaseDirectory, "WebUI", "enkrateia-logo.png");
 
@@ -58,10 +73,106 @@ public static class Program
 
         using var pollCts = new CancellationTokenSource();
         _ = Task.Run(() => PollDaemonLoopAsync(window, pollCts.Token));
+        _ = Task.Run(() => RunDesktopActivityAndDormancyLoopAsync(window, pollCts.Token));
 
         window.Load(indexPath);
         window.WaitForClose();
         pollCts.Cancel();
+    }
+
+    private static async Task RunDesktopActivityAndDormancyLoopAsync(PhotinoWindow window, CancellationToken ct)
+    {
+        int secondsSinceFlush = 0;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (!ct.IsCancellationRequested && await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+                long nowMono = Environment.TickCount64;
+                TimeSpan wallStep = nowUtc - _lastSampleWallUtc;
+                TimeSpan monoStep = TimeSpan.FromMilliseconds(Math.Max(0, nowMono - _lastSampleMonoMs));
+                _lastSampleWallUtc = nowUtc;
+                _lastSampleMonoMs = nowMono;
+
+                TimeSpan idle = DesktopMonitor.GetUserIdleDuration();
+                EnforcementState currentState = _lastStatus?.State ?? EnforcementState.Idle;
+
+                DormancyTickResult res = DormancyTracker.EvaluateSampleWithWallJump(
+                    idle,
+                    wallStep,
+                    monoStep,
+                    currentState,
+                    nowUtc);
+
+                if (res.ShouldShowWakeUpGate)
+                {
+                    TriggerLinuxWakeUpGate(window);
+                }
+
+                // Passive foreground usage tracking (pauses after 3m AFK, identical to Windows)
+                if (idle < TimeSpan.FromMinutes(3))
+                {
+                    (string? exe, string? display) = DesktopMonitor.CaptureForegroundApp();
+                    if (!string.IsNullOrWhiteSpace(exe))
+                    {
+                        lock (UsageLock)
+                        {
+                            if (PendingUsage.TryGetValue(exe, out var prev))
+                                PendingUsage[exe] = (display ?? exe, prev.Seconds + 1);
+                            else
+                                PendingUsage[exe] = (display ?? exe, 1);
+                        }
+                    }
+                }
+
+                secondsSinceFlush++;
+                if (secondsSinceFlush >= 30)
+                {
+                    secondsSinceFlush = 0;
+                    await FlushLinuxUsageAsync(ct).ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static async Task FlushLinuxUsageAsync(CancellationToken ct)
+    {
+        AppUsageDelta[] deltas;
+        lock (UsageLock)
+        {
+            if (PendingUsage.Count == 0) return;
+            deltas = PendingUsage.Select(kvp => new AppUsageDelta(kvp.Key, kvp.Value.Display, kvp.Value.Seconds)).ToArray();
+            PendingUsage.Clear();
+        }
+
+        string today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        try
+        {
+            await IpcClient.SendAsync(
+                new IpcRequestEnvelope(IpcCommandType.RecordUsageBatch, UsageBatch: new UsageBatchSubmission(today, deltas)),
+                connectTimeoutMs: 1500,
+                cancellationToken: ct).ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TriggerLinuxWakeUpGate(PhotinoWindow window)
+    {
+        try
+        {
+            window.SetMinimized(false);
+            window.SetTopMost(true);
+            PostEvent(window, "showWakeUpGate", new { minSkipMinutes = DormancyStateTracker.MinSkipMinutes, maxSkipMinutes = DormancyStateTracker.MaxSkipMinutes });
+        }
+        catch
+        {
+        }
     }
 
     private static async Task PollDaemonLoopAsync(PhotinoWindow window, CancellationToken ct)
@@ -80,9 +191,24 @@ public static class Program
                 if (resp.Status is not null)
                 {
                     _lastStatus = resp.Status;
+                    DormancyTracker.DormancyThresholdMinutes = resp.Status.WakeUpDormancyMinutes;
+
+                    if (!_startupGateEvaluated && _launchedOnAutostart)
+                    {
+                        _startupGateEvaluated = true;
+                        if (DormancyTracker.EvaluateStartupTrigger(resp.Status.State))
+                        {
+                            TriggerLinuxWakeUpGate(window);
+                        }
+                    }
+
                     if (_lastAlertSeq >= 0 && resp.Status.LastAlertSequenceId > _lastAlertSeq && !string.IsNullOrWhiteSpace(resp.Status.LastAlertMessage))
                     {
-                        SendLinuxDesktopNotification("Enkrateia", resp.Status.LastAlertMessage);
+                        bool isWarning = resp.Status.LastAlertKind is UserAlertKind.BreakWarningFiveMinutes or UserAlertKind.BreakWarningOneMinute;
+                        SendLinuxDesktopNotification(
+                            isWarning ? "Enkrateia — Break Ending Warning" : "Enkrateia",
+                            resp.Status.LastAlertMessage,
+                            playChime: isWarning);
                     }
                     _lastAlertSeq = resp.Status.LastAlertSequenceId;
                 }
@@ -165,8 +291,43 @@ public static class Program
 
             case "window.startDrag":
             case "window.openWizard":
-            case "window.previewWakeUpGate":
                 return new { done = true };
+
+            case "window.previewWakeUpGate":
+                if ((_lastStatus?.State ?? EnforcementState.Idle) == EnforcementState.Idle)
+                {
+                    TriggerLinuxWakeUpGate(window);
+                }
+                return new { done = true };
+
+            case "gate.resolve":
+            {
+                string choice = payload.TryGetProperty("choice", out JsonElement cEl) ? (cEl.GetString() ?? "study") : "study";
+                window.SetTopMost(false);
+                if (choice.Equals("skip", StringComparison.OrdinalIgnoreCase))
+                {
+                    int reqMins = payload.TryGetProperty("skipMinutes", out JsonElement sEl) ? sEl.GetInt32() : 30;
+                    int clamped = DormancyTracker.ConfirmSkip(reqMins, DateTimeOffset.UtcNow);
+                    SendLinuxDesktopNotification("Temporary Free Use Active", $"Skipped for {clamped} minutes. Wake-Up Intent Gate will return if still in IDLE.");
+                    return new { clampedSkipMinutes = clamped };
+                }
+
+                DormancyTracker.ConfirmSessionModeSelected();
+                PostEvent(window, "navigateToBuilder", new { mode = choice });
+                return new { mode = choice };
+            }
+
+            case "updater.downloadAndInstall":
+            {
+                string downloadUrl = payload.GetProperty("downloadUrl").GetString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(downloadUrl) || !downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("Valid HTTPS GitHub release .tar.gz URL is required.");
+                }
+
+                await DownloadAndLaunchLinuxUpdateAsync(window, downloadUrl).ConfigureAwait(false);
+                return new { started = true };
+            }
 
             case "window.openPermanentFolder":
                 OpenXdg(_lastStatus?.PermanentBlocklistsFolderPath ?? "/var/lib/enkrateia/blocklists/permanent");
@@ -377,16 +538,83 @@ public static class Program
         }
     }
 
-    private static void SendLinuxDesktopNotification(string title, string body)
+    private static async Task DownloadAndLaunchLinuxUpdateAsync(PhotinoWindow window, string downloadUrl)
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "enkrateia-update");
+        Directory.CreateDirectory(tempDir);
+        string tarPath = Path.Combine(tempDir, "enkrateia-linux.tar.gz");
+
+        PostEvent(window, "updateDownloadProgress", new { percent = 5, status = "Connecting to GitHub Releases..." });
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Enkrateia", GitHubReleaseUpdater.CurrentAppVersion));
+
+        using (HttpResponseMessage response = await http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+        {
+            response.EnsureSuccessStatusCode();
+            long? total = response.Content.Headers.ContentLength;
+            await using Stream remote = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            await using FileStream local = new(tarPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+
+            byte[] buf = new byte[81920];
+            long done = 0;
+            int lastPct = 5;
+            int read;
+            while ((read = await remote.ReadAsync(buf).ConfigureAwait(false)) > 0)
+            {
+                await local.WriteAsync(buf.AsMemory(0, read)).ConfigureAwait(false);
+                done += read;
+                int pct = total.HasValue && total.Value > 0 ? Math.Clamp((int)((done * 85L) / total.Value) + 5, 5, 92) : Math.Min(88, lastPct + 2);
+                if (pct > lastPct)
+                {
+                    lastPct = pct;
+                    PostEvent(window, "updateDownloadProgress", new { percent = pct, status = $"Downloading Linux release ({done / 1024.0 / 1024.0:F1} MB)..." });
+                }
+            }
+        }
+
+        string scriptPath = File.Exists("/opt/enkrateia/scripts/linux/update-enkrateia.sh")
+            ? "/opt/enkrateia/scripts/linux/update-enkrateia.sh"
+            : Path.Combine(AppContext.BaseDirectory, "scripts", "linux", "update-enkrateia.sh");
+
+        PostEvent(window, "updateDownloadProgress", new { percent = 100, status = "Launching privileged Linux updater (/var/lib/enkrateia/ preserved)..." });
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "pkexec",
+            ArgumentList = { "bash", scriptPath, "--local-tarball", tarPath },
+            UseShellExecute = false
+        });
+    }
+
+    private static void SendLinuxDesktopNotification(string title, string body, bool playChime = false)
     {
         try
         {
-            Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo { FileName = "notify-send", UseShellExecute = false };
+            if (playChime)
             {
-                FileName = "notify-send",
-                ArgumentList = { title, body },
-                UseShellExecute = false
-            });
+                psi.ArgumentList.Add("-u");
+                psi.ArgumentList.Add("critical");
+            }
+            psi.ArgumentList.Add(title);
+            psi.ArgumentList.Add(body);
+            Process.Start(psi);
+
+            if (playChime)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "paplay",
+                        ArgumentList = { "/usr/share/sounds/freedesktop/stereo/bell.oga" },
+                        UseShellExecute = false
+                    });
+                }
+                catch
+                {
+                }
+            }
         }
         catch
         {

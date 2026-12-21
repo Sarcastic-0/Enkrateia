@@ -19,7 +19,7 @@ public sealed class GitHubReleaseUpdater
     /// <summary>
     /// Current shipped Enkrateia application version.
     /// </summary>
-    public const string CurrentAppVersion = "3.1.0";
+    public const string CurrentAppVersion = "3.2.0";
 
     public const string UpdateRepoUrlSettingKey = "update_repo_url";
 
@@ -138,58 +138,79 @@ public sealed class GitHubReleaseUpdater
         }
     }
 
-    public static UpdateCheckResult ParseReleaseJson(string releaseJson, string currentVersion)
+    public static UpdateCheckResult ParseReleaseJson(string releaseJson, string currentVersion) =>
+        ParseReleaseJson(releaseJson, currentVersion, OperatingSystem.IsLinux());
+
+    public static UpdateCheckResult ParseReleaseJson(string releaseJson, string currentVersion, bool isLinux)
     {
         using JsonDocument doc = JsonDocument.Parse(releaseJson);
         JsonElement root = doc.RootElement;
 
         string? tag = root.TryGetProperty("tag_name", out JsonElement tagEl) ? tagEl.GetString() : null;
         string? htmlUrl = root.TryGetProperty("html_url", out JsonElement urlEl) ? urlEl.GetString() : null;
-        string? zipUrl = SelectBestZipAssetUrl(root);
+        string? assetUrl = SelectBestAssetUrl(root, isLinux);
 
         if (string.IsNullOrWhiteSpace(tag))
         {
-            return new UpdateCheckResult(false, currentVersion, null, htmlUrl, zipUrl, "No release tag found.");
+            return new UpdateCheckResult(false, currentVersion, null, htmlUrl, assetUrl, "No release tag found.");
         }
 
         bool isNewer = IsNewerVersion(currentVersion, tag);
+        string dataDir = isLinux ? "/var/lib/enkrateia" : @"C:\ProgramData\Enkrateia\";
         string msg = isNewer
-            ? $"New version available: {tag} (current: v{currentVersion}). Click 'Download & Install Update' to upgrade in place while preserving C:\\ProgramData\\Enkrateia\\."
+            ? $"New version available: {tag} (current: v{currentVersion}). Click 'Download & Install Update' to upgrade in place while preserving {dataDir}."
             : $"Enkrateia is up to date (v{currentVersion}, latest release: {tag}).";
 
-        return new UpdateCheckResult(isNewer, currentVersion, tag, htmlUrl, zipUrl, msg);
+        return new UpdateCheckResult(isNewer, currentVersion, tag, htmlUrl, assetUrl, msg);
     }
 
-    public static string? SelectBestZipAssetUrl(JsonElement releaseRoot)
+    public static string? SelectBestZipAssetUrl(JsonElement releaseRoot) =>
+        SelectBestAssetUrl(releaseRoot, isLinux: false);
+
+    public static string? SelectBestAssetUrl(JsonElement releaseRoot, bool isLinux)
     {
         if (!releaseRoot.TryGetProperty("assets", out JsonElement assetsEl) || assetsEl.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
 
-        string? fallbackZip = null;
+        string? fallbackAsset = null;
         foreach (JsonElement asset in assetsEl.EnumerateArray())
         {
             string? name = asset.TryGetProperty("name", out JsonElement nEl) ? nEl.GetString() : null;
             string? dl = asset.TryGetProperty("browser_download_url", out JsonElement dEl) ? dEl.GetString() : null;
-            if (string.IsNullOrWhiteSpace(name) ||
-                !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
-                string.IsNullOrWhiteSpace(dl))
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(dl))
             {
                 continue;
             }
 
-            // Prefer win-x64 release bundle if multiple .zip assets exist
-            if (name.Contains("win-x64", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("windows", StringComparison.OrdinalIgnoreCase))
+            if (isLinux)
             {
-                return dl;
+                if (name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (name.Contains("linux-x64", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("linux", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return dl;
+                    }
+                    fallbackAsset ??= dl;
+                }
             }
-
-            fallbackZip ??= dl;
+            else
+            {
+                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (name.Contains("win-x64", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("windows", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return dl;
+                    }
+                    fallbackAsset ??= dl;
+                }
+            }
         }
 
-        return fallbackZip;
+        return fallbackAsset;
     }
 
     private static bool TryParseSemVer(string text, out Version? version)

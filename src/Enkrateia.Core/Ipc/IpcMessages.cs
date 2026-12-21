@@ -82,7 +82,7 @@ public sealed record ServiceStatusDto(
     string? UpdateRepoUrl = null,
     SessionMode? ActiveSessionMode = null,
     int WakeUpDormancyMinutes = 45,
-    string CurrentAppVersion = "3.1.0");
+    string CurrentAppVersion = "3.2.0");
 
 public sealed record ClassifyPendingAppRequest(
     long KnownAppId,

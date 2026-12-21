@@ -546,6 +546,46 @@
     </div>
   </div>
 
+  <!-- Shared Full-Screen Wake-Up Intent Gate Modal (Linux Photino Parity) -->
+  <div class="modal-backdrop hidden" id="wakeUpGateModal" style="z-index:200;background:rgba(9,9,11,0.92)">
+    <div class="modal-card" style="width:520px;padding:28px">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px">
+        <img src="enkrateia-logo.png" alt="Enkrateia" class="topbar-logo" style="width:24px;height:24px" />
+        <span class="card-eyebrow" style="letter-spacing:0.12em">ENKRATEIA</span>
+      </div>
+      <div class="modal-title" style="text-align:center;font-size:20px;margin-bottom:4px">Welcome Back — Choose Your Session Mode</div>
+      <div class="view-sub" style="text-align:center;margin-bottom:18px">You were away from your PC. Commit to an intentional mode before resuming.</div>
+
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <button class="mode-card" id="gateBtnStudy" style="padding:13px 15px;border-color:rgba(99,102,241,0.5)">
+          <div class="mode-card-title">Study Mode</div>
+          <div class="mode-card-desc">Allows Study apps, blocks Games &amp; Social, supports Dopamine Breaks.</div>
+        </button>
+        <button class="mode-card" id="gateBtnWork" style="padding:13px 15px;border-color:rgba(14,165,233,0.5)">
+          <div class="mode-card-title">Work Mode</div>
+          <div class="mode-card-desc">Allows Work &amp; Study apps, tracks Work Time separately, blocks distractions.</div>
+        </button>
+        <button class="mode-card" id="gateBtnGaming" style="padding:13px 15px;border-color:rgba(245,158,11,0.5)">
+          <div class="mode-card-title">Timed Gaming</div>
+          <div class="mode-card-desc">Strict gaming timer with 5m warning → Hard Cut at 00:00.</div>
+        </button>
+        <button class="btn btn-ghost" id="gateBtnSkipToggle" style="width:100%;margin-top:4px">Skip For Now (Temporary Free Use — 15m to 90m max)</button>
+      </div>
+
+      <div class="hidden" id="gateSkipPanel" style="margin-top:12px;padding:12px 14px;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:9px">
+        <div class="slider-header" style="margin-bottom:6px">
+          <span class="control-label" style="margin:0">Temporary Free Use Duration</span>
+          <span class="mono" id="gateSkipVal" style="font-size:15px;font-weight:600">30m</span>
+        </div>
+        <input type="range" id="gateSkipSlider" class="obsidian-slider" min="15" max="90" step="5" value="30" style="margin-bottom:10px" />
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="timeline-hint" style="margin:0">15m min • 1h 30m max (re-prompts if IDLE)</span>
+          <button class="btn btn-primary btn-sm" id="gateBtnConfirmSkip">Confirm Skip</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirmation Modal -->
   <div class="modal-backdrop hidden" id="confirmModal">
     <div class="modal-card">
