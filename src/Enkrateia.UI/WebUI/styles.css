@@ -101,9 +101,53 @@ code {
 }
 
 .topbar-icon-btn svg { width: 15px; height: 15px; }
-.topbar-icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
+.topbar-icon-btn:hover:not(:disabled),
+.topbar-icon-btn:focus-visible:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); outline: none; }
 .topbar-icon-btn:disabled { opacity: 0.3; cursor: default; }
 .topbar-logo-btn { width: 30px; }
+
+.brand-swap-box {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-swap-logo,
+.brand-swap-toggle {
+  position: absolute;
+  inset: 0;
+  width: 18px !important;
+  height: 18px !important;
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+
+.brand-swap-logo {
+  border-radius: 4px;
+  object-fit: contain;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.brand-swap-toggle {
+  padding: 1px;
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.topbar-logo-btn:hover .brand-swap-logo,
+.topbar-logo-btn:focus-visible .brand-swap-logo {
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.topbar-logo-btn:hover .brand-swap-toggle,
+.topbar-logo-btn:focus-visible .brand-swap-toggle {
+  opacity: 1;
+  transform: scale(1);
+}
 
 .topbar-divider {
   width: 1px;
