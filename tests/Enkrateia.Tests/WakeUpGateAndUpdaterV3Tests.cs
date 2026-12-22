@@ -95,8 +95,8 @@ public sealed class WakeUpGateAndUpdaterV3Tests
     [Fact]
     public void GitHubReleaseUpdater_UsesZeroConfigOfficialRepo_AndSelectsWinX64ZipAsset()
     {
-        Assert.Equal("3.3.0", GitHubReleaseUpdater.CurrentAppVersion);
-        Assert.Equal("3.3.0", GitHubReleaseUpdater.GetCurrentVersionString());
+        Assert.Equal("3.3.1", GitHubReleaseUpdater.CurrentAppVersion);
+        Assert.Equal("3.3.1", GitHubReleaseUpdater.GetCurrentVersionString());
         Assert.True(GitHubReleaseUpdater.TryBuildLatestReleaseApiUrl(GitHubReleaseUpdater.OfficialGitHubRepo, out string apiUrl));
         Assert.StartsWith("https://api.github.com/repos/", apiUrl);
         Assert.EndsWith("/releases/latest", apiUrl);

@@ -56,6 +56,27 @@ public sealed class FinalAuditHardeningTests
         Assert.Contains("/etc/xdg/autostart/enkrateia.desktop", Encoding.UTF8.GetString(bytes));
     }
 
+    [Fact]
+    public void LinuxPhotinoUi_OffloadsWebMessagesAndSerializesSendWebMessage()
+    {
+        string root = FindRepoRoot();
+        string programCs = File.ReadAllText(Path.Combine(root, "src", "Enkrateia.UI.Linux", "Program.cs"));
+        Assert.Contains("Task.Run(() => HandleWebMessageAsync(w, rawMessage))", programCs);
+        Assert.Contains("SafeSendWebMessage(", programCs);
+        Assert.Contains("lock (WebMessageSendLock)", programCs);
+    }
+
+    [Fact]
+    public void WebUiSidebarNavigation_HardenedAgainstWebKitGtkMicroDrags()
+    {
+        string root = FindRepoRoot();
+        string css = File.ReadAllText(Path.Combine(root, "src", "Enkrateia.UI", "WebUI", "styles.css"));
+        string js = File.ReadAllText(Path.Combine(root, "src", "Enkrateia.UI", "WebUI", "app.js"));
+        Assert.Contains("-webkit-user-drag: none;", css);
+        Assert.Contains("pointer-events: none;", css);
+        Assert.Contains("closest('.nav-item[data-view]')", js);
+    }
+
     private static string FindRepoRoot()
     {
         string? dir = AppContext.BaseDirectory;

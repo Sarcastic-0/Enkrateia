@@ -32,7 +32,10 @@ public static class Program
     private static readonly DormancyStateTracker DormancyTracker = new();
     private static readonly LinuxDesktopMonitor DesktopMonitor = new();
     private static readonly object UsageLock = new();
+    private static readonly object WebMessageSendLock = new();
     private static readonly Dictionary<string, (string Display, int Seconds)> PendingUsage = new(StringComparer.OrdinalIgnoreCase);
+
+    private static volatile bool _windowClosing;
 
     private static long _lastAlertSeq = -1;
     private static ServiceStatusDto? _lastStatus;
@@ -69,7 +72,8 @@ public static class Program
         {
             if (sender is PhotinoWindow w)
             {
-                _ = HandleWebMessageAsync(w, rawMessage);
+                // Return immediately to the GTK/Photino UI thread; run all JSON/IPC/dialog work off-thread.
+                _ = Task.Run(() => HandleWebMessageAsync(w, rawMessage));
             }
         });
 
@@ -79,6 +83,7 @@ public static class Program
 
         window.Load(indexPath);
         window.WaitForClose();
+        _windowClosing = true;
         pollCts.Cancel();
     }
 
@@ -98,7 +103,10 @@ public static class Program
                 _lastSampleMonoMs = nowMono;
 
                 TimeSpan idle = DesktopMonitor.GetUserIdleDuration();
-                bool isMediaPlaying = DormancyTracker.Settings.PauseIdleDuringMediaPlayback && DesktopMonitor.IsMediaPlaying();
+                // Only probe pactl/wpctl when the user has actually paused input (>=10s), avoiding 1Hz process forks during active clicks.
+                bool isMediaPlaying = DormancyTracker.Settings.PauseIdleDuringMediaPlayback &&
+                                      idle >= TimeSpan.FromSeconds(10) &&
+                                      DesktopMonitor.IsMediaPlaying();
                 _latestIdleSeconds = (int)Math.Max(0, idle.TotalSeconds);
                 _latestMediaPlaying = isMediaPlaying;
                 EnforcementState currentState = _lastStatus?.State ?? EnforcementState.Idle;
@@ -254,12 +262,28 @@ public static class Program
             }
         };
 
+    private static void SafeSendWebMessage(PhotinoWindow window, string json)
+    {
+        if (_windowClosing) return;
+        lock (WebMessageSendLock)
+        {
+            if (_windowClosing) return;
+            try
+            {
+                window.SendWebMessage(json);
+            }
+            catch
+            {
+            }
+        }
+    }
+
     private static void PostEvent(PhotinoWindow window, string type, object payload)
     {
         try
         {
             string json = JsonSerializer.Serialize(new { type, payload }, JsonOptions);
-            window.SendWebMessage(json);
+            SafeSendWebMessage(window, json);
         }
         catch
         {
@@ -280,14 +304,14 @@ public static class Program
             object? data = await DispatchAsync(window, action, payload).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(requestId))
             {
-                window.SendWebMessage(JsonSerializer.Serialize(new { type = "rpcResponse", id = requestId, ok = true, data, error = (string?)null }, JsonOptions));
+                SafeSendWebMessage(window, JsonSerializer.Serialize(new { type = "rpcResponse", id = requestId, ok = true, data, error = (string?)null }, JsonOptions));
             }
         }
         catch (Exception ex)
         {
             if (!string.IsNullOrEmpty(requestId))
             {
-                window.SendWebMessage(JsonSerializer.Serialize(new { type = "rpcResponse", id = requestId, ok = false, data = (object?)null, error = ex.Message }, JsonOptions));
+                SafeSendWebMessage(window, JsonSerializer.Serialize(new { type = "rpcResponse", id = requestId, ok = false, data = (object?)null, error = ex.Message }, JsonOptions));
             }
         }
     }

@@ -54,33 +54,33 @@
       <!-- Smooth Collapsible Obsidian Sidebar -->
       <aside class="sidebar" id="appSidebar">
         <nav class="nav-list">
-          <button class="nav-item active" data-view="dashboard">
+          <button type="button" class="nav-item active" data-view="dashboard">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
             <span>Dashboard</span>
           </button>
 
-          <button class="nav-item" data-view="builder">
+          <button type="button" class="nav-item" data-view="builder">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
             <span>Session Builder</span>
           </button>
 
-          <button class="nav-item" data-view="usage">
+          <button type="button" class="nav-item" data-view="usage">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
             <span>Usage &amp; Activity</span>
           </button>
 
-          <button class="nav-item" data-view="categories">
+          <button type="button" class="nav-item" data-view="categories">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span>Categories &amp; Lists</span>
             <span class="nav-badge hidden" id="navPendingBadge">0</span>
           </button>
 
-          <button class="nav-item" data-view="wakeup">
+          <button type="button" class="nav-item" data-view="wakeup">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             <span>Wake-Up &amp; Idle</span>
           </button>
 
-          <button class="nav-item" data-view="settings">
+          <button type="button" class="nav-item" data-view="settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>Settings &amp; Cleanup</span>
           </button>
@@ -634,7 +634,7 @@
               <div>
                 <div class="title-with-badge">
                   <span class="card-title">App Updates</span>
-                  <span class="badge-indigo mono" id="appVersionBadge">v3.3.0</span>
+                  <span class="badge-indigo mono" id="appVersionBadge">v3.3.1</span>
                 </div>
                 <div class="card-sub">In-place upgrades replace only binaries in <code>C:\Program Files\Enkrateia\</code> and 100% preserve <code>C:\ProgramData\Enkrateia\</code> (SQLite DB, usage analytics, and 24/7 blocklists).</div>
               </div>
@@ -645,7 +645,7 @@
             </div>
 
             <div class="update-status-row">
-              <span class="update-status" id="updateStatusText">Enkrateia v3.3.0 installed. Click "Check for Updates" in IDLE to check GitHub Releases.</span>
+              <span class="update-status" id="updateStatusText">Enkrateia v3.3.1 installed. Click "Check for Updates" in IDLE to check GitHub Releases.</span>
               <button class="btn btn-ghost btn-xs hidden" id="btnOpenRelease">Release Notes →</button>
             </div>
 

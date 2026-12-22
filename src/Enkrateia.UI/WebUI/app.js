@@ -231,8 +231,9 @@
     });
     updateHistoryButtons();
 
-    if (viewName === 'usage') loadUsageAnalytics();
-    if (viewName === 'categories') loadCategoriesData();
+    // Defer background IPC data refreshes until after the 0ms view switch paints.
+    if (viewName === 'usage') setTimeout(() => loadUsageAnalytics(), 0);
+    if (viewName === 'categories') setTimeout(() => loadCategoriesData(), 0);
   }
 
   $('btnNavBack').onclick = () => {
@@ -255,9 +256,16 @@
     }, 60);
   };
 
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
-  });
+  const navListEl = document.querySelector('.nav-list');
+  if (navListEl) {
+    navListEl.addEventListener('dragstart', (e) => e.preventDefault());
+    navListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item[data-view]');
+      if (btn && btn.dataset.view) {
+        switchView(btn.dataset.view);
+      }
+    });
+  }
   $('btnQuickBuild').onclick = () => switchView('builder');
 
   // ==================== LIVE STATE PUSH ====================
