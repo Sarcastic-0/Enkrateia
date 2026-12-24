@@ -950,7 +950,8 @@ public sealed class EnkrateiaCoordinator
             string[] enabledDomains = domainRules.Where(d => d.IsEnabled).Select(d => d.Domain).ToArray();
             string[] exePaths = blockedApps
                 .Where(a => !string.IsNullOrWhiteSpace(a.ExecutablePath) &&
-                            (!a.IsValorant || actions.HasFlag(EnforcementActionFlags.BlockAndKillValorant)))
+                            (actions.HasFlag(EnforcementActionFlags.BlockAndKillValorant) ||
+                             (!a.IsValorant && !BlockedAppRule.IsValorantOrRiotRuntimeExecutable(a.ExecutableName))))
                 .Select(a => a.ExecutablePath!)
                 .ToArray();
 
@@ -971,12 +972,13 @@ public sealed class EnkrateiaCoordinator
             bool alsoLockValorant = actions.HasFlag(EnforcementActionFlags.BlockAndKillValorant);
 
             string[] targetExes = blockedApps
-                .Where(a => alsoLockValorant || !a.IsValorant)
+                .Where(a => alsoLockValorant || (!a.IsValorant && !BlockedAppRule.IsValorantOrRiotRuntimeExecutable(a.ExecutableName)))
                 .Select(a => a.ExecutableName)
                 .ToArray();
 
             string[] targetFolders = blockedApps
-                .Where(a => (alsoLockValorant || !a.IsValorant) && !string.IsNullOrWhiteSpace(a.ExecutablePath))
+                .Where(a => (alsoLockValorant || (!a.IsValorant && !BlockedAppRule.IsValorantOrRiotRuntimeExecutable(a.ExecutableName))) &&
+                            !string.IsNullOrWhiteSpace(a.ExecutablePath))
                 .Select(a => Path.GetDirectoryName(a.ExecutablePath!)!)
                 .Where(d => !string.IsNullOrWhiteSpace(d))
                 .ToArray();
@@ -990,17 +992,23 @@ public sealed class EnkrateiaCoordinator
         }
         else if (actions.HasFlag(EnforcementActionFlags.BlockAndKillValorant))
         {
-            // Transitioning out of MatchGracePeriod into full StudyLocked: kill & IFEO-lock Valorant now!
+            // Transitioning out of MatchGracePeriod into full StudyLocked: kill & IFEO-lock Valorant + Riot Client now!
             string[] allBlockedExes = blockedApps.Select(a => a.ExecutableName).ToArray();
+            string[] valorantAndRiotExes = blockedApps
+                .Where(a => a.IsValorant || BlockedAppRule.IsValorantOrRiotRuntimeExecutable(a.ExecutableName))
+                .Select(a => a.ExecutableName)
+                .Append(EnkrateiaPaths.ValorantExecutableName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             string[] allFolders = blockedApps
                 .Where(a => !string.IsNullOrWhiteSpace(a.ExecutablePath))
                 .Select(a => Path.GetDirectoryName(a.ExecutablePath!)!)
                 .Where(d => !string.IsNullOrWhiteSpace(d))
                 .ToArray();
 
-            await _processBlocker.ApplyLaunchBlocksAsync([EnkrateiaPaths.ValorantExecutableName], cancellationToken).ConfigureAwait(false);
+            await _processBlocker.ApplyLaunchBlocksAsync(valorantAndRiotExes, cancellationToken).ConfigureAwait(false);
             await _processBlocker.TerminateBlockedProcessesAsync(
-                [EnkrateiaPaths.ValorantExecutableName],
+                valorantAndRiotExes,
                 excludeValorant: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             await _processBlocker.UpdateActiveWatchdogTargetsAsync(allBlockedExes, allFolders, cancellationToken).ConfigureAwait(false);

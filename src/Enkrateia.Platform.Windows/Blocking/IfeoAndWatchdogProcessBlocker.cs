@@ -162,7 +162,7 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
             {
                 continue;
             }
-            if (excludeValorant && BlockedAppRule.IsValorantExecutable(exeName))
+            if (excludeValorant && BlockedAppRule.IsValorantOrRiotRuntimeExecutable(exeName))
             {
                 continue;
             }
@@ -215,7 +215,7 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
             {
                 continue;
             }
-            if (excludeValorant && BlockedAppRule.IsValorantExecutable(exeName))
+            if (excludeValorant && BlockedAppRule.IsValorantOrRiotRuntimeExecutable(exeName))
             {
                 continue;
             }

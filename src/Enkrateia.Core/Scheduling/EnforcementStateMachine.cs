@@ -96,6 +96,7 @@ public sealed class EnforcementStateMachine
     private TimeSpan _accumulatedGraceHold = TimeSpan.Zero;
     private TimeSpan? _activeGraceStartedRawElapsed;
     private TimeSpan? _valorantLobbyDetectedRawElapsed;
+    private int _consecutiveLobbyConfirmations;
 
     // Per-break-block milestone flags so 05:00 and 01:00 toast/chime fire at most once per break block.
     private int _fiveMinuteMilestoneFiredForBlock = -1;
@@ -170,6 +171,7 @@ public sealed class EnforcementStateMachine
             _accumulatedGraceHold = TimeSpan.Zero;
             _activeGraceStartedRawElapsed = null;
             _valorantLobbyDetectedRawElapsed = null;
+            _consecutiveLobbyConfirmations = 0;
             _fiveMinuteMilestoneFiredForBlock = -1;
             _oneMinuteMilestoneFiredForBlock = -1;
             _lastObservedBlockIndex = -1;
@@ -229,6 +231,7 @@ public sealed class EnforcementStateMachine
             _accumulatedGraceHold = TimeSpan.Zero;
             _activeGraceStartedRawElapsed = null;
             _valorantLobbyDetectedRawElapsed = null;
+            _consecutiveLobbyConfirmations = 0;
             _fiveMinuteMilestoneFiredForBlock = -1;
             _oneMinuteMilestoneFiredForBlock = -1;
             _lastObservedBlockIndex = -1;
@@ -315,17 +318,21 @@ public sealed class EnforcementStateMachine
             }
             else if (valorantState == ValorantActivityState.LobbyOrMenu)
             {
-                // Returned to Lobby/Menu -> wait at most ValorantLobbyKillDelay (<= 5s) then force-kill + IFEO lock
+                // Fail-safe hysteresis: require at least 2 consecutive Lobby confirmations spanning >= ValorantLobbyKillDelay (5s)
+                // so a single transient glitch can never abort an active match.
+                _consecutiveLobbyConfirmations++;
                 _valorantLobbyDetectedRawElapsed ??= rawElapsed;
-                if (rawElapsed - _valorantLobbyDetectedRawElapsed.Value >= plan.ValorantLobbyKillDelay)
+                if (_consecutiveLobbyConfirmations >= 2 &&
+                    rawElapsed - _valorantLobbyDetectedRawElapsed.Value >= plan.ValorantLobbyKillDelay)
                 {
                     graceEnded = true;
                 }
             }
             else
             {
-                // Still InMatch (or transient Unknown while socket/log active); reset lobby debounce if it wasn't lobby
+                // Still InMatch or transient Unknown (e.g., temporary file-read IOException): reset lobby debounce and hold grace!
                 _valorantLobbyDetectedRawElapsed = null;
+                _consecutiveLobbyConfirmations = 0;
             }
 
             if (!graceEnded)
@@ -349,6 +356,7 @@ public sealed class EnforcementStateMachine
             _accumulatedGraceHold += graceElapsed;
             _activeGraceStartedRawElapsed = null;
             _valorantLobbyDetectedRawElapsed = null;
+            _consecutiveLobbyConfirmations = 0;
             actions |= EnforcementActionFlags.BlockAndKillValorant
                      | EnforcementActionFlags.NotifyHardCutLocked
                      | EnforcementActionFlags.PersistCheckpoint;

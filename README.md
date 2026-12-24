@@ -12,8 +12,8 @@
   <img src="https://img.shields.io/badge/.NET-8.0%20LTS-512BD4?style=flat-square&logo=dotnet" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows & Linux" />
   <img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Tests-137%2F137%20Passing-22C55E?style=flat-square" alt="137/137 Tests" />
-  <img src="https://img.shields.io/badge/Version-v3.4.0-6366F1?style=flat-square" alt="v3.4.0" />
+  <img src="https://img.shields.io/badge/Tests-142%2F142%20Passing-22C55E?style=flat-square" alt="142/142 Tests" />
+  <img src="https://img.shields.io/badge/Version-v3.4.1-6366F1?style=flat-square" alt="v3.4.1" />
 </p>
 
 ---
@@ -26,13 +26,13 @@
 
 ### Windows 10 / 11 (Run PowerShell as Administrator)
 ```powershell
-$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.0-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
+$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.1-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
 ```
 
 ### Linux x64 (Ubuntu / Debian / Kali / Arch / Fedora / openSUSE)
 Auto-installs `webkit2gtk` + `libnotify`, deploys `/opt/enkrateia/`, locks `/var/lib/enkrateia/` (`0700`), enables `enkrateia.service` + XDG login autostart:
 ```bash
-TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.0-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
+TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.1-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
 ```
 
 *(Prefer building from source? See [Build & Install From Source](#quick-install--usage) below.)*
@@ -73,7 +73,7 @@ Enkrateia.sln
 ├── blocklists/permanent/            # Drop .txt / .csv / .list domain files here for 24/7 OS-level blocking
 ├── config/                          # valorant-patterns.json & allowlist-domains.json
 ├── scripts/                         # Windows (.ps1) & Linux (scripts/linux/*.sh) install/update/uninstall scripts
-└── tests/Enkrateia.Tests/           # 137 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
+└── tests/Enkrateia.Tests/           # 142 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
 ```
 
 ---

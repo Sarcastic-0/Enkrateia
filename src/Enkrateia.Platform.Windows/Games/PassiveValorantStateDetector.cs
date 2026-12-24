@@ -26,12 +26,22 @@ public sealed class ValorantUdpHeuristicConfig
 
 public sealed class ValorantPatternConfig
 {
+    public const int CurrentSchemaVersion = 2;
+
+    [JsonPropertyName("schemaVersion")]
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
     [JsonPropertyName("logRelativePath")]
     public string LogRelativePath { get; set; } = @"VALORANT\Saved\Logs\ShooterGame.log";
 
     [JsonPropertyName("inMatchPatterns")]
     public string[] InMatchPatterns { get; set; } =
     [
+        @"LogPlatformSessionManager:\s*Loopstate changed from .* to (PREGAME|INGAME)\b",
+        @"LogGameFlowStateManager:.*Transitioning from .* to (TransitionToPregame|Pregame|TransitionToInGame|InGame)\b",
+        @"LogGameFlowStateManager:.*Broadcasting state changed to (TransitionToPregame|Pregame|TransitionToInGame|InGame)\b",
+        @"LogMapLoadModel: Update: \[Map Name:\s*CharacterSelectPersistentLevel\b",
+        @"LogMapLoadModel: Update: \[Map Name:\s*(?!Init\b|MainMenu\w*\b|Frontend\w*\b|Menu\w*\b)[A-Za-z0-9_]+\s*\|\s*Changed:\s*TRUE\]",
         "LogGameState: Match State Changed from .* to InProgress",
         "Gameplay started",
         "Pregame -> Ingame",
@@ -44,6 +54,10 @@ public sealed class ValorantPatternConfig
     [JsonPropertyName("lobbyOrMenuPatterns")]
     public string[] LobbyOrMenuPatterns { get; set; } =
     [
+        @"LogPlatformSessionManager:\s*Loopstate changed from (INGAME|PREGAME|INVALID) to MENUS\b",
+        @"LogGameFlowStateManager:.*Transitioning from .* to (TransitionToMainMenu|MainMenu)\b",
+        @"LogGameFlowStateManager:.*Broadcasting state changed to (TransitionToMainMenu|MainMenu)\b",
+        @"LogMapLoadModel: Update: \[Map Name:\s*MainMenu\w*\s*\|\s*Changed:\s*TRUE\]",
         "LogGameState: Match State Changed from .* to (WaitingPostMatch|LeavingMap|Aborted)",
         "Returning to frontend",
         "TransitionToState.*MAIN_MENU",
@@ -80,9 +94,18 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
     private const int ErrorInsufficientBuffer = 122;
 
     private readonly string? _explicitLogFilePath;
+    private readonly string? _usersRootOverride;
     private readonly Func<IReadOnlyList<int>> _valorantPidProvider;
     private readonly Func<IReadOnlyCollection<int>, int>? _udpSocketCountOverride;
     private readonly ILogger? _logger;
+
+    private static readonly HashSet<string> IgnoredUserProfileFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Public",
+        "Default",
+        "Default User",
+        "All Users"
+    };
 
     private readonly Regex[] _inMatchRegexes;
     private readonly Regex[] _lobbyRegexes;
@@ -103,9 +126,11 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
         string? explicitLogFilePath = null,
         Func<IReadOnlyList<int>>? valorantPidProvider = null,
         Func<IReadOnlyCollection<int>, int>? udpSocketCountOverride = null,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        string? usersRootOverride = null)
     {
         _explicitLogFilePath = explicitLogFilePath;
+        _usersRootOverride = usersRootOverride;
         _valorantPidProvider = valorantPidProvider ?? GetRunningValorantPidsPassively;
         _udpSocketCountOverride = udpSocketCountOverride;
         _logger = logger;
@@ -151,6 +176,7 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
                 ? ValorantActivityState.InMatch
                 : ValorantActivityState.LobbyOrMenu;
 
+            _logger?.LogDebug("Valorant log state Unknown; UDP fallback endpoints={Count} -> {State}.", activeUdpEndpoints, udpInferred);
             return Task.FromResult(UpdateAndPublishIfChanged(udpInferred));
         }
 
@@ -174,6 +200,7 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
                     _trackedLogPath = logPath;
                     _lastReadByteOffset = 0L;
                     _lastLogObservedState = ValorantActivityState.Unknown;
+                    _logger?.LogInformation("PassiveValorantStateDetector attached to ShooterGame.log: {LogPath}", logPath);
                 }
 
                 using var fs = new FileStream(
@@ -253,6 +280,10 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
 
         if (changed)
         {
+            _logger?.LogInformation(
+                "Valorant state changed -> {NewState} (trackedLog={LogPath}).",
+                newState,
+                _trackedLogPath ?? "none");
             try
             {
                 StateChanged?.Invoke(this, newState);
@@ -265,34 +296,33 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
         return newState;
     }
 
-    private string? ResolveShooterGameLogPath()
+    public string? ResolveShooterGameLogPath()
     {
         if (!string.IsNullOrWhiteSpace(_explicitLogFilePath))
         {
             return _explicitLogFilePath;
         }
 
-        // 1. Check current user's %LOCALAPPDATA%
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!string.IsNullOrWhiteSpace(localAppData))
-        {
-            string direct = Path.Combine(localAppData, _logRelativePath);
-            if (File.Exists(direct))
-            {
-                return direct;
-            }
-        }
-
-        // 2. When running as NT AUTHORITY\SYSTEM Windows Service, %LOCALAPPDATA% points to systemprofile.
-        //    Passively locate the active user's ShooterGame.log under C:\Users\*\AppData\Local\VALORANT\Saved\Logs\
+        // 1. Always scan all real user profiles under C:\Users\*\AppData\Local\VALORANT\Saved\Logs\ShooterGame.log
+        //    picking the most recently written log. This works identically under NT AUTHORITY\SYSTEM (where %LOCALAPPDATA%
+        //    wrongly resolves to C:\Windows\System32\config\systemprofile\AppData\Local) AND interactive user accounts.
+        FileInfo? mostRecent = null;
         try
         {
-            string usersRoot = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\", "Users");
+            string usersRoot = !string.IsNullOrWhiteSpace(_usersRootOverride)
+                ? _usersRootOverride
+                : Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\", "Users");
+
             if (Directory.Exists(usersRoot))
             {
-                FileInfo? mostRecent = null;
                 foreach (string userDir in Directory.EnumerateDirectories(usersRoot))
                 {
+                    string folderName = Path.GetFileName(userDir);
+                    if (IgnoredUserProfileFolders.Contains(folderName))
+                    {
+                        continue;
+                    }
+
                     string candidate = Path.Combine(userDir, "AppData", "Local", _logRelativePath);
                     if (File.Exists(candidate))
                     {
@@ -303,11 +333,30 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
                         }
                     }
                 }
-                return mostRecent?.FullName;
             }
         }
         catch
         {
+        }
+
+        if (mostRecent is not null)
+        {
+            return mostRecent.FullName;
+        }
+
+        // 2. Fallback to current user's %LOCALAPPDATA% ONLY if it is NOT systemprofile
+        if (string.IsNullOrWhiteSpace(_usersRootOverride))
+        {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrWhiteSpace(localAppData) &&
+                !localAppData.Contains("systemprofile", StringComparison.OrdinalIgnoreCase))
+            {
+                string direct = Path.Combine(localAppData, _logRelativePath);
+                if (File.Exists(direct))
+                {
+                    return direct;
+                }
+            }
         }
 
         return null;
@@ -407,6 +456,7 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
 
     private static ValorantPatternConfig LoadPatternConfig(string? jsonPath)
     {
+        var defaults = new ValorantPatternConfig();
         if (!string.IsNullOrWhiteSpace(jsonPath) && File.Exists(jsonPath))
         {
             try
@@ -415,6 +465,19 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
                 ValorantPatternConfig? parsed = JsonSerializer.Deserialize<ValorantPatternConfig>(json);
                 if (parsed is not null)
                 {
+                    // Auto-upgrade legacy schemaVersion < 2 configs on disk by merging built-in v2 Riot patterns
+                    if (parsed.SchemaVersion < ValorantPatternConfig.CurrentSchemaVersion)
+                    {
+                        parsed.InMatchPatterns = defaults.InMatchPatterns
+                            .Concat(parsed.InMatchPatterns ?? Array.Empty<string>())
+                            .Distinct(StringComparer.Ordinal)
+                            .ToArray();
+                        parsed.LobbyOrMenuPatterns = defaults.LobbyOrMenuPatterns
+                            .Concat(parsed.LobbyOrMenuPatterns ?? Array.Empty<string>())
+                            .Distinct(StringComparer.Ordinal)
+                            .ToArray();
+                        parsed.SchemaVersion = ValorantPatternConfig.CurrentSchemaVersion;
+                    }
                     return parsed;
                 }
             }
@@ -422,7 +485,7 @@ public sealed class PassiveValorantStateDetector : IValorantStateDetector
             {
             }
         }
-        return new ValorantPatternConfig();
+        return defaults;
     }
 
     private static Regex[] CompilePatterns(IEnumerable<string> patterns) =>

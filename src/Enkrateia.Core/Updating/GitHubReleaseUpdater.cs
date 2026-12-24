@@ -19,7 +19,7 @@ public sealed class GitHubReleaseUpdater
     /// <summary>
     /// Current shipped Enkrateia application version.
     /// </summary>
-    public const string CurrentAppVersion = "3.4.0";
+    public const string CurrentAppVersion = "3.4.1";
 
     public const string UpdateRepoUrlSettingKey = "update_repo_url";
 

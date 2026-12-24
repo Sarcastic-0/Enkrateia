@@ -1,8 +1,13 @@
 {
-  "schemaVersion": 1,
-  "description": "Passive read-only regex patterns for Riot Valorant ShooterGame.log state transitions. Never reads game memory.",
+  "schemaVersion": 2,
+  "description": "Passive read-only regex patterns for Riot Valorant ShooterGame.log state transitions (calibrated against live 2026 Riot client logs). Never reads game memory.",
   "logRelativePath": "VALORANT\\Saved\\Logs\\ShooterGame.log",
   "inMatchPatterns": [
+    "LogPlatformSessionManager:\\s*Loopstate changed from .* to (PREGAME|INGAME)\\b",
+    "LogGameFlowStateManager:.*Transitioning from .* to (TransitionToPregame|Pregame|TransitionToInGame|InGame)\\b",
+    "LogGameFlowStateManager:.*Broadcasting state changed to (TransitionToPregame|Pregame|TransitionToInGame|InGame)\\b",
+    "LogMapLoadModel: Update: \\[Map Name:\\s*CharacterSelectPersistentLevel\\b",
+    "LogMapLoadModel: Update: \\[Map Name:\\s*(?!Init\\b|MainMenu\\w*\\b|Frontend\\w*\\b|Menu\\w*\\b)[A-Za-z0-9_]+\\s*\\|\\s*Changed:\\s*TRUE\\]",
     "LogGameState: Match State Changed from .* to InProgress",
     "Gameplay started",
     "Pregame -> Ingame",
@@ -12,6 +17,10 @@
     "LoadingScreen.*Map:/Game/Maps/(?!Menu|Init|Frontend)"
   ],
   "lobbyOrMenuPatterns": [
+    "LogPlatformSessionManager:\\s*Loopstate changed from (INGAME|PREGAME|INVALID) to MENUS\\b",
+    "LogGameFlowStateManager:.*Transitioning from .* to (TransitionToMainMenu|MainMenu)\\b",
+    "LogGameFlowStateManager:.*Broadcasting state changed to (TransitionToMainMenu|MainMenu)\\b",
+    "LogMapLoadModel: Update: \\[Map Name:\\s*MainMenu\\w*\\s*\\|\\s*Changed:\\s*TRUE\\]",
     "LogGameState: Match State Changed from .* to (WaitingPostMatch|LeavingMap|Aborted)",
     "Returning to frontend",
     "TransitionToState.*MAIN_MENU",

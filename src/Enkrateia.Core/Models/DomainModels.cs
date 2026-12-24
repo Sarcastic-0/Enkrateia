@@ -73,11 +73,30 @@ public sealed record BlockedAppRule(
     bool IsEnabled,
     DateTimeOffset CreatedUtc)
 {
+    private static readonly HashSet<string> ValorantAndRiotRuntimeExes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Configuration.EnkrateiaPaths.ValorantExecutableName,
+        "VALORANT.exe",
+        "RiotClientServices.exe",
+        "RiotClientUx.exe",
+        "RiotClientUxRender.exe",
+        "RiotClientCrashHandler.exe"
+    };
+
     public static bool IsValorantExecutable(string executableName) =>
         string.Equals(
             Path.GetFileName(executableName.Trim()),
             Configuration.EnkrateiaPaths.ValorantExecutableName,
             StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True for VALORANT-Win64-Shipping.exe AND its Riot Client parent/runtime executables.
+    /// Must be excluded from process-tree termination &amp; firewall blocks while MatchGracePeriod is active,
+    /// because killing RiotClientServices.exe (entireProcessTree: true) immediately terminates active Valorant matches!
+    /// </summary>
+    public static bool IsValorantOrRiotRuntimeExecutable(string executableName) =>
+        !string.IsNullOrWhiteSpace(executableName) &&
+        ValorantAndRiotRuntimeExes.Contains(Path.GetFileName(executableName.Trim()));
 }
 
 /// <summary>

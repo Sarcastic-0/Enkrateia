@@ -85,7 +85,7 @@ public sealed record ServiceStatusDto(
     string? UpdateRepoUrl = null,
     SessionMode? ActiveSessionMode = null,
     int WakeUpDormancyMinutes = 45,
-    string CurrentAppVersion = "3.4.0",
+    string CurrentAppVersion = "3.4.1",
     WakeUpGateSettings? WakeUpGateSettings = null,
     DailySkipQuotaStatus? DailySkipQuota = null,
     bool IsTorShieldActive = true);
