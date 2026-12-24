@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Management;
 using Enkrateia.Core.Abstractions;
+using Enkrateia.Core.Blocking;
 using Enkrateia.Core.Configuration;
 using Enkrateia.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -246,7 +247,7 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
         return Task.FromResult(false);
     }
 
-    public async Task UpdateActiveWatchdogTargetsAsync(
+    public Task UpdateActiveWatchdogTargetsAsync(
         IReadOnlyCollection<string> blockedExecutableNames,
         IReadOnlyCollection<string> blockedFolderPaths,
         CancellationToken cancellationToken = default)
@@ -273,13 +274,9 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
         _watchdogExeNames = names;
         _watchdogFolderPrefixes = normalizedFolders;
 
-        if (names.Count == 0 && normalizedFolders.Length == 0)
-        {
-            await StopWatchdogInternalAsync().ConfigureAwait(false);
-            return;
-        }
-
+        // Keep the watchdog active 24/7 (even in IDLE / DOPAMINE_BREAK) for the Permanent Tor Browser Shield.
         EnsureWatchdogRunning();
+        return Task.CompletedTask;
     }
 
     public static bool IsSafeBlockTarget(string executableName)
@@ -330,11 +327,24 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
             }
 
             string stem = Path.GetFileNameWithoutExtension(processName);
-            if (_watchdogExeNames.Contains(stem) && IsSafeBlockTarget(processName))
+            bool isSessionTarget = _watchdogExeNames.Contains(stem) && IsSafeBlockTarget(processName);
+            bool isDirectTorTarget = TorBrowserDetector.IsTorBrowserProcess(processName);
+
+            if (isSessionTarget || isDirectTorTarget)
             {
                 using Process proc = Process.GetProcessById((int)pid);
                 proc.Kill(entireProcessTree: true);
                 _logger?.LogInformation("WMI Watchdog intercepted and terminated {ProcessName} (PID {Pid}).", processName, pid);
+            }
+            else if (TorBrowserDetector.RequiresPathInspection(processName))
+            {
+                using Process proc = Process.GetProcessById((int)pid);
+                string? fullPath = TryGetExecutablePathSafe(proc);
+                if (TorBrowserDetector.IsTorBrowserProcess(processName, fullPath))
+                {
+                    proc.Kill(entireProcessTree: true);
+                    _logger?.LogInformation("24/7 Tor Shield intercepted Tor Browser process {Path} (PID {Pid}).", fullPath, pid);
+                }
             }
         }
         catch
@@ -365,11 +375,6 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
     {
         HashSet<string> targetNames = _watchdogExeNames;
         string[] folderPrefixes = _watchdogFolderPrefixes;
-        if (targetNames.Count == 0 && folderPrefixes.Length == 0)
-        {
-            return;
-        }
-
         string valorantStem = Path.GetFileNameWithoutExtension(EnkrateiaPaths.ValorantExecutableName);
 
         foreach (Process proc in Process.GetProcesses())
@@ -384,22 +389,33 @@ public sealed class IfeoAndWatchdogProcessBlocker : IProcessBlocker, IAsyncDispo
                         continue;
                     }
 
-                    bool shouldKill = targetNames.Contains(procName);
+                    // 24/7 Tor Browser Shield (active in ALL states including IDLE & DOPAMINE_BREAK; VPNs & normal Firefox untouched)
+                    bool shouldKill = targetNames.Contains(procName) ||
+                                      TorBrowserDetector.IsTorBrowserProcess(procName);
 
                     // NEVER call proc.MainModule on VALORANT-Win64-Shipping (anti-cheat rule: never open Valorant with VM/module query access!)
-                    if (!shouldKill &&
-                        folderPrefixes.Length > 0 &&
-                        !string.Equals(procName, valorantStem, StringComparison.OrdinalIgnoreCase))
+                    bool needsPathCheck = !shouldKill &&
+                                          !string.Equals(procName, valorantStem, StringComparison.OrdinalIgnoreCase) &&
+                                          (folderPrefixes.Length > 0 || TorBrowserDetector.RequiresPathInspection(procName));
+
+                    if (needsPathCheck)
                     {
                         string? fullPath = TryGetExecutablePathSafe(proc);
                         if (!string.IsNullOrEmpty(fullPath))
                         {
-                            for (int i = 0; i < folderPrefixes.Length; i++)
+                            if (TorBrowserDetector.IsTorBrowserProcess(procName, fullPath))
                             {
-                                if (fullPath.StartsWith(folderPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                                shouldKill = true;
+                            }
+                            else
+                            {
+                                for (int i = 0; i < folderPrefixes.Length; i++)
                                 {
-                                    shouldKill = true;
-                                    break;
+                                    if (fullPath.StartsWith(folderPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        shouldKill = true;
+                                        break;
+                                    }
                                 }
                             }
                         }

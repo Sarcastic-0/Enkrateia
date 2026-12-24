@@ -29,7 +29,9 @@ public enum IpcCommandType
     CheckForUpdates = 20,
     SetWakeUpDormancyMinutes = 21,
     CheckDomainBlocked = 22,
-    SetWakeUpGateSettings = 23
+    SetWakeUpGateSettings = 23,
+    ConsumeWakeUpSkip = 24,
+    CheckWindowTitleBlocked = 25
 }
 
 /// <summary>
@@ -83,8 +85,10 @@ public sealed record ServiceStatusDto(
     string? UpdateRepoUrl = null,
     SessionMode? ActiveSessionMode = null,
     int WakeUpDormancyMinutes = 45,
-    string CurrentAppVersion = "3.3.1",
-    WakeUpGateSettings? WakeUpGateSettings = null);
+    string CurrentAppVersion = "3.4.0",
+    WakeUpGateSettings? WakeUpGateSettings = null,
+    DailySkipQuotaStatus? DailySkipQuota = null,
+    bool IsTorShieldActive = true);
 
 public sealed record ClassifyPendingAppRequest(
     long KnownAppId,
@@ -128,7 +132,9 @@ public sealed record IpcRequestEnvelope(
     string? UpdateRepoUrl = null,
     int? WakeUpDormancyMinutes = null,
     string? RawDomainOrUrlToCheck = null,
-    WakeUpGateSettings? WakeUpGateSettings = null);
+    WakeUpGateSettings? WakeUpGateSettings = null,
+    int? RequestedSkipMinutes = null,
+    string? WindowTitleToCheck = null);
 
 public sealed record IpcResponseEnvelope(
     bool Success,

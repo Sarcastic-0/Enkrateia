@@ -134,3 +134,11 @@ public sealed record WakeUpGateSettings(
     bool TriggerOnSleepResume = true,
     bool TriggerOnInactivity = true,
     bool PauseIdleDuringMediaPlayback = true);
+
+public sealed record DailySkipQuotaStatus(
+    bool CanSkipToday,
+    int SkipsUsedToday,
+    int MaxSkipsPerDay,
+    int MaxSkipMinutes,
+    bool RequiresCompletedFocusSession,
+    string? BlockedReason);

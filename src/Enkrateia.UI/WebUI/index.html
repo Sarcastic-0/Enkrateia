@@ -152,7 +152,7 @@
                   <div class="card-metric mono" id="dashPermCount">0 domains</div>
                 </div>
               </div>
-              <p class="card-desc" id="dashSinkholeText">Local DNS Sinkhole (IPv4 + IPv6) + VPN-Proof Browser URL Guard.</p>
+              <p class="card-desc" id="dashSinkholeText">Local DNS Sinkhole (IPv4 + IPv6) + VPN-Proof Browser URL Guard • Tor Shield Active • VPNs Untouched.</p>
 
               <!-- Quick URL / Domain Blocklist Checker -->
               <div class="domain-check-strip">
@@ -468,6 +468,10 @@
                 <span class="meta-label">SMART MEDIA / LECTURE GUARD</span>
                 <span class="meta-val" id="wuMediaStatus">No active audio — idle timer counting</span>
               </div>
+              <div class="meta-box">
+                <span class="meta-label">DAILY SKIP QUOTA</span>
+                <span class="meta-val mono" id="wuSkipQuotaStatus">1/1 remaining (max 60m)</span>
+              </div>
             </div>
           </div>
 
@@ -634,7 +638,7 @@
               <div>
                 <div class="title-with-badge">
                   <span class="card-title">App Updates</span>
-                  <span class="badge-indigo mono" id="appVersionBadge">v3.3.1</span>
+                  <span class="badge-indigo mono" id="appVersionBadge">v3.4.0</span>
                 </div>
                 <div class="card-sub">In-place upgrades replace only binaries in <code>C:\Program Files\Enkrateia\</code> and 100% preserve <code>C:\ProgramData\Enkrateia\</code> (SQLite DB, usage analytics, and 24/7 blocklists).</div>
               </div>
@@ -645,7 +649,7 @@
             </div>
 
             <div class="update-status-row">
-              <span class="update-status" id="updateStatusText">Enkrateia v3.3.1 installed. Click "Check for Updates" in IDLE to check GitHub Releases.</span>
+              <span class="update-status" id="updateStatusText">Enkrateia v3.4.0 installed. Click "Check for Updates" in IDLE to check GitHub Releases.</span>
               <button class="btn btn-ghost btn-xs hidden" id="btnOpenRelease">Release Notes →</button>
             </div>
 
@@ -685,7 +689,7 @@
           <div class="mode-card-title">Timed Gaming</div>
           <div class="mode-card-desc">Strict gaming timer with 5m warning → Hard Cut at 00:00.</div>
         </button>
-        <button class="btn btn-ghost" id="gateBtnSkipToggle" style="width:100%;margin-top:4px">Skip For Now (Temporary Free Use — 15m to 90m max)</button>
+        <button class="btn btn-ghost" id="gateBtnSkipToggle" style="width:100%;margin-top:4px">Temporary Skip (1 remaining today • max 60m)</button>
       </div>
 
       <div class="hidden" id="gateSkipPanel" style="margin-top:12px;padding:12px 14px;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:9px">
@@ -693,9 +697,9 @@
           <span class="control-label" style="margin:0">Temporary Free Use Duration</span>
           <span class="mono" id="gateSkipVal" style="font-size:15px;font-weight:600">30m</span>
         </div>
-        <input type="range" id="gateSkipSlider" class="obsidian-slider" min="15" max="90" step="5" value="30" style="margin-bottom:10px" />
+        <input type="range" id="gateSkipSlider" class="obsidian-slider" min="15" max="60" step="15" value="30" style="margin-bottom:10px" />
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <span class="timeline-hint" style="margin:0">15m min • 1h 30m max (re-prompts if IDLE)</span>
+          <span class="timeline-hint" style="margin:0">15m / 30m / 45m / 60m max • 1 skip/day (no consecutive skips)</span>
           <button class="btn btn-primary btn-sm" id="gateBtnConfirmSkip">Confirm Skip</button>
         </div>
       </div>

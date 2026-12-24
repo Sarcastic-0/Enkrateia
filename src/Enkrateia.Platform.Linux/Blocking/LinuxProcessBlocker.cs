@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Enkrateia.Core.Abstractions;
+using Enkrateia.Core.Blocking;
 using Microsoft.Extensions.Logging;
 
 namespace Enkrateia.Platform.Linux.Blocking;
@@ -157,6 +158,12 @@ public sealed class LinuxProcessBlocker : IProcessBlocker, IDisposable
                     dirs = _blockedDirs;
                 }
 
+                // 24/7 Permanent Tor Browser Shield (active in ALL states including IDLE & DOPAMINE_BREAK; normal Firefox & VPNs untouched)
+                if (OperatingSystem.IsLinux())
+                {
+                    TerminateTorBrowserProcessesLinux();
+                }
+
                 if (exes.Length == 0 && dirs.Length == 0) continue;
 
                 if (exes.Length > 0)
@@ -172,6 +179,64 @@ public sealed class LinuxProcessBlocker : IProcessBlocker, IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private void TerminateTorBrowserProcessesLinux()
+    {
+        if (!Directory.Exists("/proc")) return;
+        int selfPid = Environment.ProcessId;
+
+        foreach (string procDir in Directory.EnumerateDirectories("/proc"))
+        {
+            string leaf = Path.GetFileName(procDir);
+            if (!int.TryParse(leaf, out int pid) || pid == selfPid) continue;
+
+            try
+            {
+                string commPath = Path.Combine(procDir, "comm");
+                if (!File.Exists(commPath)) continue;
+                string comm = File.ReadAllText(commPath).Trim();
+
+                bool isTor = TorBrowserDetector.IsTorBrowserProcess(comm);
+                string? exePath = null;
+                string? cmdLine = null;
+
+                if (!isTor && TorBrowserDetector.RequiresPathInspection(comm))
+                {
+                    try
+                    {
+                        exePath = File.ResolveLinkTarget(Path.Combine(procDir, "exe"), returnFinalTarget: true)?.FullName;
+                    }
+                    catch
+                    {
+                    }
+
+                    try
+                    {
+                        string cmdPath = Path.Combine(procDir, "cmdline");
+                        if (File.Exists(cmdPath))
+                        {
+                            cmdLine = File.ReadAllText(cmdPath).Replace('\0', ' ');
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    isTor = TorBrowserDetector.IsTorBrowserProcess(comm, exePath, cmdLine);
+                }
+
+                if (isTor)
+                {
+                    using Process p = Process.GetProcessById(pid);
+                    p.Kill(entireProcessTree: true);
+                    _logger?.LogInformation("24/7 Tor Shield terminated Linux Tor Browser process {Comm} (PID {Pid}).", comm, pid);
+                }
+            }
+            catch
+            {
+            }
         }
     }
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Enkrateia.Core.DomainParsing;
 using Enkrateia.Core.Ipc;
 using Enkrateia.Core.Models;
 using Enkrateia.Core.Scheduling;
@@ -46,6 +47,7 @@ public static class Program
     private static long _lastSampleMonoMs = Environment.TickCount64;
     private static int _latestIdleSeconds;
     private static bool _latestMediaPlaying;
+    private static string? _lastCheckedLinuxTitleKey;
 
     [STAThread]
     public static void Main(string[] args)
@@ -138,6 +140,39 @@ public static class Program
                                 PendingUsage[exe] = (display ?? exe, 1);
                         }
                     }
+
+                    // Linux Browser Window-Title Fallback Guard (catches portable / UIA-disabled browsers)
+                    (string? winId, string? winTitle) = DesktopMonitor.CaptureForegroundWindowTitle();
+                    if (!string.IsNullOrWhiteSpace(winId) &&
+                        !string.IsNullOrWhiteSpace(winTitle) &&
+                        DomainSuffixMatcher.IsLikelyBrowserWindowTitle(winTitle))
+                    {
+                        string titleKey = winId + "|" + winTitle;
+                        if (!string.Equals(titleKey, _lastCheckedLinuxTitleKey, StringComparison.Ordinal))
+                        {
+                            _lastCheckedLinuxTitleKey = titleKey;
+                            try
+                            {
+                                IpcResponseEnvelope chk = await IpcClient.SendAsync(
+                                    new IpcRequestEnvelope(IpcCommandType.CheckWindowTitleBlocked, WindowTitleToCheck: winTitle),
+                                    connectTimeoutMs: 1000,
+                                    cancellationToken: ct).ConfigureAwait(false);
+                                if (chk.Success && chk.DomainLookup is { IsBlocked: true } hit)
+                                {
+                                    _lastCheckedLinuxTitleKey = null;
+                                    if (DesktopMonitor.TryCloseActiveTabForWindow(winId))
+                                    {
+                                        SendLinuxDesktopNotification(
+                                            "Blocked by Enkrateia (24/7 Shield)",
+                                            $"Closed restricted tab: {hit.NormalizedDomain}");
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
                 }
 
                 secondsSinceFlush++;
@@ -182,7 +217,12 @@ public static class Program
         {
             window.SetMinimized(false);
             window.SetTopMost(true);
-            PostEvent(window, "showWakeUpGate", new { minSkipMinutes = DormancyStateTracker.MinSkipMinutes, maxSkipMinutes = DormancyStateTracker.MaxSkipMinutes });
+            PostEvent(window, "showWakeUpGate", new
+            {
+                minSkipMinutes = DormancyStateTracker.MinSkipMinutes,
+                maxSkipMinutes = DormancyStateTracker.MaxSkipMinutes,
+                dailySkipQuota = _lastStatus?.DailySkipQuota
+            });
         }
         catch
         {
@@ -350,9 +390,25 @@ public static class Program
                 if (choice.Equals("skip", StringComparison.OrdinalIgnoreCase))
                 {
                     int reqMins = payload.TryGetProperty("skipMinutes", out JsonElement sEl) ? sEl.GetInt32() : 30;
+                    IpcResponseEnvelope skipResp = await IpcClient.SendAsync(
+                        new IpcRequestEnvelope(IpcCommandType.ConsumeWakeUpSkip, RequestedSkipMinutes: reqMins),
+                        connectTimeoutMs: 3000).ConfigureAwait(false);
+                    if (skipResp.Status is not null) _lastStatus = skipResp.Status;
+                    if (!skipResp.Success)
+                    {
+                        window.SetTopMost(true);
+                        PostEvent(window, "showWakeUpGate", new
+                        {
+                            minSkipMinutes = DormancyStateTracker.MinSkipMinutes,
+                            maxSkipMinutes = DormancyStateTracker.MaxSkipMinutes,
+                            dailySkipQuota = _lastStatus?.DailySkipQuota
+                        });
+                        throw new InvalidOperationException(skipResp.ErrorMessage ?? "Daily skip already used — choose Study, Work, or Timed Gaming to continue.");
+                    }
+
                     int clamped = DormancyTracker.ConfirmSkip(reqMins, DateTimeOffset.UtcNow);
-                    SendLinuxDesktopNotification("Temporary Free Use Active", $"Skipped for {clamped} minutes. Wake-Up Intent Gate will return if still in IDLE.");
-                    return new { clampedSkipMinutes = clamped };
+                    SendLinuxDesktopNotification("Temporary Free Use Active", $"Skipped for {clamped} minutes (0/1 daily skips remaining). Wake-Up Gate will return if still in IDLE.");
+                    return new { clampedSkipMinutes = clamped, status = _lastStatus };
                 }
 
                 DormancyTracker.ConfirmSessionModeSelected();

@@ -12,8 +12,8 @@
   <img src="https://img.shields.io/badge/.NET-8.0%20LTS-512BD4?style=flat-square&logo=dotnet" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Linux%20x64-0078D6?style=flat-square" alt="Windows & Linux" />
   <img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Tests-116%2F116%20Passing-22C55E?style=flat-square" alt="116/116 Tests" />
-  <img src="https://img.shields.io/badge/Version-v3.3.1-6366F1?style=flat-square" alt="v3.3.1" />
+  <img src="https://img.shields.io/badge/Tests-137%2F137%20Passing-22C55E?style=flat-square" alt="137/137 Tests" />
+  <img src="https://img.shields.io/badge/Version-v3.4.0-6366F1?style=flat-square" alt="v3.4.0" />
 </p>
 
 ---
@@ -26,13 +26,13 @@
 
 ### Windows 10 / 11 (Run PowerShell as Administrator)
 ```powershell
-$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.3.1-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
+$z="$env:TEMP\Enkrateia.zip"; $d="$env:TEMP\EnkrateiaInstall"; iwr "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.0-win-x64.zip" -OutFile $z; Expand-Archive $z $d -Force; powershell -ExecutionPolicy Bypass -File "$d\scripts\install-enkrateia.ps1"
 ```
 
 ### Linux x64 (Ubuntu / Debian / Kali / Arch / Fedora / openSUSE)
 Auto-installs `webkit2gtk` + `libnotify`, deploys `/opt/enkrateia/`, locks `/var/lib/enkrateia/` (`0700`), enables `enkrateia.service` + XDG login autostart:
 ```bash
-TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.3.1-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
+TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/releases/latest/download/Enkrateia-v3.4.0-linux-x64.tar.gz" | tar -xz -C "$TMP" && sudo bash "$TMP/scripts/linux/install-enkrateia.sh"
 ```
 
 *(Prefer building from source? See [Build & Install From Source](#quick-install--usage) below.)*
@@ -45,11 +45,11 @@ TMP=$(mktemp -d) && curl -fsSL "https://github.com/Sarcastic-0/Enkrateia/release
   - **Study Mode:** Allows Study apps, hard-blocks Games & Social apps/domains, and schedules automatic Dopamine Breaks.
   - **Work Mode:** Allows Work & Study apps, blocks Games & distractions, and tracks **Work Time** separately from **Study Time**.
   - **Timed Gaming Mode:** Unlocks games for a strict pre-committed budget (while keeping the 24/7 Permanent Blocklist active), displays the 5-minute corner HUD warning, and enforces Hard Cut at `00:00`.
-- **Wake-Up & Idle Intentionality Gate (Windows & Linux):** Dedicated **Wake-Up & Idle** control page with `1h / 3.5h / 5h / Custom (15m–12h)` inactivity presets, independent toggles for **PC Startup / Reboot**, **Wake from Sleep / Suspend**, and **Screen Inactivity**, plus an optional **Smart Media / Lecture Guard** (pauses idle detection while audio/video is playing via WASAPI on Windows or `pactl`/`wpctl` on Linux). On return, displays a full-screen always-on-top mode selector (`Study`, `Work`, `Timed Gaming`, or a strictly capped `15m–90m` temporary skip that re-prompts if still `IDLE`).
+- **Wake-Up & Idle Intentionality Gate (Windows & Linux):** Dedicated **Wake-Up & Idle** control page with `1h / 3.5h / 5h / Custom (15m–12h)` inactivity presets, independent toggles for **PC Startup / Reboot**, **Wake from Sleep / Suspend**, and **Screen Inactivity**, plus an optional **Smart Media / Lecture Guard** (pauses idle detection while audio/video is playing via WASAPI on Windows or `pactl`/`wpctl` on Linux). Enforces a strict **Daily Skip Quota** (max **1 skip/day**, capped at `15m–60m`, **No Consecutive Skips** until a real Study/Work session completes + next day, protected by monotonic clock anti-tamper).
 - **Cryptographic 10-Minute Rotating Lockout:** Uses CSPRNG passcodes, **AES-256-GCM** encrypted state, salted **SHA-256** verification, and **monotonic clock protection** (`Environment.TickCount64` + DPAPI-sealed checkpoints) so changing the Windows clock or rebooting mid-session cannot bypass or shorten active blocks.
 - **Dynamic Service Hardening & Session-1 UI Watchdog:** Strips `BUILTIN\Administrators` Stop/Pause/Delete rights on `EnkrateiaService` during `STUDY_LOCKED` (auto-restored in `IDLE`/`DOPAMINE_BREAK`), protects `C:\ProgramData\Enkrateia\` with `SYSTEM`-only write ACLs, and relaunches the tray helper automatically if terminated.
 - **Dual-Stack Local DNS Sinkhole (`127.0.0.1:53` & `[::1]:53`):** High-speed in-memory `FrozenSet<string>` sinkhole supporting 150,000+ permanent domains with 4096-byte EDNS0 buffers, TTL response cache, 64-concurrency cap, upstream failover (`1.1.1.1` / `8.8.8.8` / ISP backup), and essential allowlist precedence (`config/allowlist-domains.json`).
-- **VPN-Proof Universal Browser URL Guard:** Dynamically discovers all installed Windows browsers (`StartMenuInternet` + 25+ Chromium/Gecko profiles) and inspects active address bars via Windows UI Automation — closing restricted tabs immediately even over active VPNs or Incognito, **without ever blocking VPNs or proxy extensions**.
+- **VPN-Proof Universal Browser URL Guard + 24/7 Tor Browser Shield:** Dynamically discovers all installed Windows browsers (`StartMenuInternet` + 25+ Chromium/Gecko profiles), inspects active address bars via Windows UI Automation plus a strict **Window-Title fallback** for portable/UIA-disabled browsers across Windows & Linux, and enforces a **24/7 Tor Browser Shield** (`tor.exe`, `obfs4proxy`, `Tor Browser\Browser\firefox.exe` / `tor-browser`) — **without ever blocking normal Mozilla Firefox or any VPN client/extension**.
 - **Vanguard-Safe Passive Valorant Match Grace Period:** Exclusively for `VALORANT-Win64-Shipping.exe`, uses 100% passive `ShooterGame.log` tailing + `GetExtendedUdpTable` socket heuristics (**zero memory reads, zero DLL injection**). Active matches finish safely (preventing AFK penalties) while immediately terminating Valorant within 5 seconds of returning to the Lobby (45m hard cap). All other games receive the non-focus-stealing `WS_EX_NOACTIVATE` 5-minute floating HUD countdown + `05:00`/`01:00` Audio & Toast fallback → Hard Cut.
 - **Usage & Activity Analytics:** Passive 1-second foreground screen-time tracker (pauses after 3m AFK) with Today / 7d / 30d KPIs (Study, Work, Gaming, Social), stacked daily trend chart, and automatic detection of newly installed games & apps.
 - **Instant URL / Domain Blocklist Checker:** Search any raw URL or domain directly from the Dashboard or Permanent 24/7 tab for an instant O(1) verdict (`✓ Blocked` with exact matched rule, `✓ Allowlisted`, or `✕ Not Found`).
@@ -73,7 +73,7 @@ Enkrateia.sln
 ├── blocklists/permanent/            # Drop .txt / .csv / .list domain files here for 24/7 OS-level blocking
 ├── config/                          # valorant-patterns.json & allowlist-domains.json
 ├── scripts/                         # Windows (.ps1) & Linux (scripts/linux/*.sh) install/update/uninstall scripts
-└── tests/Enkrateia.Tests/           # 116 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
+└── tests/Enkrateia.Tests/           # 137 xUnit unit & integration tests (incl. Vanguard anti-cheat source invariant)
 ```
 
 ---

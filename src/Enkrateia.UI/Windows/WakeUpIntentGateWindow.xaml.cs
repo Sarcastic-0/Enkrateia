@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using Enkrateia.Core.Models;
 using Enkrateia.Core.Scheduling;
 
 namespace Enkrateia.UI.Windows;
@@ -17,13 +18,29 @@ public partial class WakeUpIntentGateWindow : Window
 {
     private bool _allowClose;
 
+    private readonly bool _canSkipToday;
+
     public WakeUpGateOutcome Outcome { get; private set; } = WakeUpGateOutcome.SkipForNow;
     public int SelectedSkipMinutes { get; private set; } = 30;
 
-    public WakeUpIntentGateWindow()
+    public WakeUpIntentGateWindow(DailySkipQuotaStatus? skipQuota = null)
     {
         InitializeComponent();
         PreviewKeyDown += OnGatePreviewKeyDown;
+
+        _canSkipToday = skipQuota?.CanSkipToday ?? true;
+        if (_canSkipToday)
+        {
+            int rem = Math.Max(0, (skipQuota?.MaxSkipsPerDay ?? DailySkipQuotaTracker.MaxSkipsPerDay) - (skipQuota?.SkipsUsedToday ?? 0));
+            SkipToggleBtn.IsEnabled = true;
+            SkipToggleBtnText.Text = $"Temporary Skip ({rem} remaining today • max {DailySkipQuotaTracker.MaxSkipMinutes}m)";
+        }
+        else
+        {
+            SkipToggleBtn.IsEnabled = false;
+            SkipToggleBtnText.Text = skipQuota?.BlockedReason ?? "Daily skip already used — choose Study, Work, or Timed Gaming to continue.";
+            SkipSliderPanel.Visibility = Visibility.Collapsed;
+        }
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -56,6 +73,7 @@ public partial class WakeUpIntentGateWindow : Window
 
     private void OnSkipToggleClicked(object sender, RoutedEventArgs e)
     {
+        if (!_canSkipToday) return;
         SkipSliderPanel.Visibility = SkipSliderPanel.Visibility == Visibility.Visible
             ? Visibility.Collapsed
             : Visibility.Visible;
@@ -66,11 +84,12 @@ public partial class WakeUpIntentGateWindow : Window
         if (SkipDurationValueText is null) return;
         int mins = Math.Clamp((int)Math.Round(e.NewValue), DormancyStateTracker.MinSkipMinutes, DormancyStateTracker.MaxSkipMinutes);
         SelectedSkipMinutes = mins;
-        SkipDurationValueText.Text = mins >= 60 ? $"1h {mins - 60:D2}m" : $"{mins}m";
+        SkipDurationValueText.Text = mins >= 60 ? "1h 00m" : $"{mins}m";
     }
 
     private void OnConfirmSkipClicked(object sender, RoutedEventArgs e)
     {
+        if (!_canSkipToday) return;
         SelectedSkipMinutes = Math.Clamp((int)Math.Round(SkipMinutesSlider.Value), DormancyStateTracker.MinSkipMinutes, DormancyStateTracker.MaxSkipMinutes);
         CompleteWith(WakeUpGateOutcome.SkipForNow);
     }

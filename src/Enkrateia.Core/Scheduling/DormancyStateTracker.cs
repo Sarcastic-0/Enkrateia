@@ -25,7 +25,7 @@ public sealed class DormancyStateTracker
     public const int MinCustomThresholdMinutes = 15;
     public const int MaxCustomThresholdMinutes = 720; // 12 hours
     public const int MinSkipMinutes = 15;
-    public const int MaxSkipMinutes = 90;
+    public const int MaxSkipMinutes = 60;
     public const string DormancyThresholdSettingKey = "wakeup_dormancy_minutes";
     public const string WakeUpGateSettingsJsonKey = "wakeup_gate_settings_json";
 
@@ -297,7 +297,7 @@ public sealed class DormancyStateTracker
 
     /// <summary>
     /// Called when the user selects "Skip For Now (Temporary Free Use)".
-    /// Strictly clamps duration between 15 and 90 minutes and returns the clamped minutes.
+    /// Strictly clamps duration between 15 and 60 minutes and returns the clamped minutes.
     /// </summary>
     public int ConfirmSkip(int requestedMinutes, DateTimeOffset utcNow)
     {

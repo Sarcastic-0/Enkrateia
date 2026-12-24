@@ -116,6 +116,40 @@ public sealed partial class LinuxDesktopMonitor
         return (null, null);
     }
 
+    public (string? WindowId, string? WindowTitle) CaptureForegroundWindowTitle()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return (null, null);
+        }
+
+        string? winId = TryRunQuick("xdotool", 350, "getactivewindow");
+        if (string.IsNullOrWhiteSpace(winId))
+        {
+            return (null, null);
+        }
+
+        string? title = TryRunQuick("xdotool", 350, "getwindowname", winId);
+        return (winId, string.IsNullOrWhiteSpace(title) ? null : title);
+    }
+
+    public bool TryCloseActiveTabForWindow(string windowId)
+    {
+        if (!OperatingSystem.IsLinux() || string.IsNullOrWhiteSpace(windowId))
+        {
+            return false;
+        }
+
+        // Re-verify active window matches before sending Ctrl+W
+        string? currentWinId = TryRunQuick("xdotool", 300, "getactivewindow");
+        if (!string.Equals(currentWinId, windowId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return TryRunQuick("xdotool", 400, "key", "--window", windowId, "ctrl+w") is not null;
+    }
+
     private static string? TryRunQuick(string fileName, int timeoutMs, params string[] args)
     {
         try

@@ -23,6 +23,7 @@ public interface IForegroundBrowserInspector
 {
     ForegroundWindowInfo? GetForegroundWindowInfo();
     string? TryReadAddressBarUrl(IntPtr browserHwnd, string browserProcessName);
+    string? TryReadWindowTitle(IntPtr windowHwnd) => null;
 }
 
 public interface IBrowserTabCloser
@@ -141,30 +142,62 @@ public sealed class BrowserUrlGuard : IDisposable
             return BrowserGuardTickOutcome.NoForegroundWindow;
         }
 
-        if (!IsSupportedBrowserProcess(fg.Value.ProcessName))
+        bool isKnownBrowser = IsSupportedBrowserProcess(fg.Value.ProcessName);
+        string? windowTitle = null;
+        if (!isKnownBrowser)
         {
-            return BrowserGuardTickOutcome.NotABrowser;
+            // Portable browser fallback: check window title ONLY if it matches a known browser window suffix (zero false positives on IDEs/editors).
+            windowTitle = _inspector.TryReadWindowTitle(fg.Value.WindowHandle);
+            if (!DomainSuffixMatcher.IsLikelyBrowserWindowTitle(windowTitle))
+            {
+                return BrowserGuardTickOutcome.NotABrowser;
+            }
         }
 
-        string? rawUrl = _inspector.TryReadAddressBarUrl(fg.Value.WindowHandle, fg.Value.ProcessName);
+        string? rawUrl = isKnownBrowser
+            ? _inspector.TryReadAddressBarUrl(fg.Value.WindowHandle, fg.Value.ProcessName)
+            : null;
+
+        bool usingTitleFallback = false;
+        string? checkKey = rawUrl;
         if (string.IsNullOrWhiteSpace(rawUrl))
         {
-            return BrowserGuardTickOutcome.NoUrlAvailable;
+            windowTitle ??= _inspector.TryReadWindowTitle(fg.Value.WindowHandle);
+            if (string.IsNullOrWhiteSpace(windowTitle))
+            {
+                return BrowserGuardTickOutcome.NoUrlAvailable;
+            }
+
+            usingTitleFallback = true;
+            checkKey = "title:" + windowTitle;
         }
 
         long currentRevision = _matcher.Revision;
         if (fg.Value.WindowHandle == _lastCheckedHwnd &&
             currentRevision == _lastCheckedMatcherRevision &&
-            string.Equals(rawUrl, _lastCheckedRawUrl, StringComparison.Ordinal))
+            string.Equals(checkKey, _lastCheckedRawUrl, StringComparison.Ordinal))
         {
             return BrowserGuardTickOutcome.CachedUnchanged;
         }
 
-        DomainBlockReason reason = _matcher.MatchAddressBarUrl(rawUrl, out string matchedHost);
+        DomainBlockReason reason = usingTitleFallback
+            ? _matcher.MatchWindowTitle(windowTitle, out string matchedHost)
+            : _matcher.MatchAddressBarUrl(rawUrl, out matchedHost);
+
+        if (reason == DomainBlockReason.NotBlocked && !usingTitleFallback)
+        {
+            // Secondary title check if address bar returned a non-matching value
+            windowTitle ??= _inspector.TryReadWindowTitle(fg.Value.WindowHandle);
+            if (!string.IsNullOrWhiteSpace(windowTitle))
+            {
+                reason = _matcher.MatchWindowTitle(windowTitle, out matchedHost);
+            }
+        }
+
         if (reason == DomainBlockReason.NotBlocked)
         {
             _lastCheckedHwnd = fg.Value.WindowHandle;
-            _lastCheckedRawUrl = rawUrl;
+            _lastCheckedRawUrl = checkKey;
             _lastCheckedMatcherRevision = currentRevision;
             return BrowserGuardTickOutcome.Allowed;
         }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Automation;
 using Enkrateia.Core.DomainParsing;
 
@@ -240,11 +241,42 @@ public sealed class WindowsUiAutomationBrowserInspector : IForegroundBrowserInsp
         return false;
     }
 
+    public string? TryReadWindowTitle(IntPtr windowHwnd)
+    {
+        if (windowHwnd == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            int len = GetWindowTextLength(windowHwnd);
+            if (len <= 0 || len > 2048)
+            {
+                return null;
+            }
+
+            var sb = new StringBuilder(len + 1);
+            int copied = GetWindowText(windowHwnd, sb, sb.Capacity);
+            return copied > 0 ? sb.ToString() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 }
 
 /// <summary>

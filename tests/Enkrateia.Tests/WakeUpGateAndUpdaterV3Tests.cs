@@ -53,25 +53,25 @@ public sealed class WakeUpGateAndUpdaterV3Tests
     }
 
     [Fact]
-    public void DormancyStateTracker_ClampsSkipBetween15And90Minutes_AndRetriggersOnExpiryInIdle()
+    public void DormancyStateTracker_ClampsSkipBetween15And60Minutes_AndRetriggersOnExpiryInIdle()
     {
         var tracker = new DormancyStateTracker { DormancyThresholdMinutes = 30 };
         DateTimeOffset t0 = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
 
         // Lower bound clamp: 5m -> 15m
         Assert.Equal(15, tracker.ConfirmSkip(5, t0));
-        // Upper bound clamp: 240m -> 90m
-        Assert.Equal(90, tracker.ConfirmSkip(240, t0));
+        // Upper bound clamp: 240m -> 60m
+        Assert.Equal(60, tracker.ConfirmSkip(240, t0));
         Assert.Equal(DormancyPhase.SkipWindowActive, tracker.CurrentPhase);
 
-        // 89 minutes later -> still inside skip window, no gate
-        DormancyTickResult rMid = tracker.EvaluateSample(TimeSpan.Zero, EnforcementState.Idle, t0.AddMinutes(89));
+        // 59 minutes later -> still inside skip window, no gate
+        DormancyTickResult rMid = tracker.EvaluateSample(TimeSpan.Zero, EnforcementState.Idle, t0.AddMinutes(59));
         Assert.Equal(DormancyPhase.SkipWindowActive, rMid.Phase);
         Assert.False(rMid.ShouldShowWakeUpGate);
         Assert.Equal(TimeSpan.FromMinutes(1), rMid.SkipRemaining);
 
-        // 90 minutes later while still IDLE -> gate reappears automatically!
-        DormancyTickResult rExp = tracker.EvaluateSample(TimeSpan.Zero, EnforcementState.Idle, t0.AddMinutes(90));
+        // 60 minutes later while still IDLE -> gate reappears automatically!
+        DormancyTickResult rExp = tracker.EvaluateSample(TimeSpan.Zero, EnforcementState.Idle, t0.AddMinutes(60));
         Assert.Equal(DormancyPhase.GatePending, rExp.Phase);
         Assert.True(rExp.ShouldShowWakeUpGate);
     }
@@ -95,27 +95,27 @@ public sealed class WakeUpGateAndUpdaterV3Tests
     [Fact]
     public void GitHubReleaseUpdater_UsesZeroConfigOfficialRepo_AndSelectsWinX64ZipAsset()
     {
-        Assert.Equal("3.3.1", GitHubReleaseUpdater.CurrentAppVersion);
-        Assert.Equal("3.3.1", GitHubReleaseUpdater.GetCurrentVersionString());
+        Assert.Equal("3.4.0", GitHubReleaseUpdater.CurrentAppVersion);
+        Assert.Equal("3.4.0", GitHubReleaseUpdater.GetCurrentVersionString());
         Assert.True(GitHubReleaseUpdater.TryBuildLatestReleaseApiUrl(GitHubReleaseUpdater.OfficialGitHubRepo, out string apiUrl));
         Assert.StartsWith("https://api.github.com/repos/", apiUrl);
         Assert.EndsWith("/releases/latest", apiUrl);
 
         const string releaseJson = """
         {
-          "tag_name": "v3.4.0",
-          "html_url": "https://github.com/Sarcastic-0/Enkrateia/releases/tag/v3.4.0",
+          "tag_name": "v3.5.0",
+          "html_url": "https://github.com/Sarcastic-0/Enkrateia/releases/tag/v3.5.0",
           "assets": [
             { "name": "checksums.txt", "browser_download_url": "https://example.com/checksums.txt" },
             { "name": "Enkrateia-source.zip", "browser_download_url": "https://example.com/Enkrateia-source.zip" },
-            { "name": "Enkrateia-v3.4.0-win-x64.zip", "browser_download_url": "https://example.com/Enkrateia-v3.4.0-win-x64.zip" }
+            { "name": "Enkrateia-v3.5.0-win-x64.zip", "browser_download_url": "https://example.com/Enkrateia-v3.5.0-win-x64.zip" }
           ]
         }
         """;
 
         UpdateCheckResult parsed = GitHubReleaseUpdater.ParseReleaseJson(releaseJson, GitHubReleaseUpdater.CurrentAppVersion);
         Assert.True(parsed.UpdateAvailable);
-        Assert.Equal("v3.4.0", parsed.LatestVersion);
-        Assert.Equal("https://example.com/Enkrateia-v3.4.0-win-x64.zip", parsed.DownloadAssetUrl);
+        Assert.Equal("v3.5.0", parsed.LatestVersion);
+        Assert.Equal("https://example.com/Enkrateia-v3.5.0-win-x64.zip", parsed.DownloadAssetUrl);
     }
 }

@@ -617,15 +617,43 @@ public partial class MainWindow : Window
         _wakeUpGateOpen = true;
         try
         {
-            var gate = new WakeUpIntentGateWindow();
+            var gate = new WakeUpIntentGateWindow(_lastStatus?.DailySkipQuota);
             gate.ShowDialog();
 
             if (gate.Outcome == WakeUpGateOutcome.SkipForNow)
             {
-                int clamped = _dormancyTracker.ConfirmSkip(gate.SelectedSkipMinutes, DateTimeOffset.UtcNow);
-                _trayIcon.ShowToastNotification(
-                    "Temporary Free Use Active",
-                    $"Skipped for {clamped} minutes. Wake-Up Intent Gate will return if still in IDLE.");
+                int reqMins = Math.Clamp(gate.SelectedSkipMinutes, DormancyStateTracker.MinSkipMinutes, DormancyStateTracker.MaxSkipMinutes);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        IpcResponseEnvelope resp = await _ipcClient.SendAsync(
+                            new IpcRequestEnvelope(IpcCommandType.ConsumeWakeUpSkip, RequestedSkipMinutes: reqMins),
+                            connectTimeoutMs: 3000).ConfigureAwait(false);
+                        if (resp.Status is not null)
+                        {
+                            _lastStatus = resp.Status;
+                        }
+                        if (resp.Success)
+                        {
+                            int clamped = _dormancyTracker.ConfirmSkip(reqMins, DateTimeOffset.UtcNow);
+                            _ = Dispatcher.BeginInvoke(() => _trayIcon.ShowToastNotification(
+                                "Temporary Free Use Active",
+                                $"Skipped for {clamped} minutes (0/1 daily skips remaining). Wake-Up Gate will return if still in IDLE."));
+                        }
+                        else
+                        {
+                            _ = Dispatcher.BeginInvoke(ShowWakeUpIntentGateOnUiThread);
+                        }
+                    }
+                    catch
+                    {
+                        int clamped = _dormancyTracker.ConfirmSkip(reqMins, DateTimeOffset.UtcNow);
+                        _ = Dispatcher.BeginInvoke(() => _trayIcon.ShowToastNotification(
+                            "Temporary Free Use Active",
+                            $"Skipped for {clamped} minutes. Wake-Up Intent Gate will return if still in IDLE."));
+                    }
+                });
             }
             else
             {

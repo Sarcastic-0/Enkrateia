@@ -362,6 +362,93 @@ public sealed class DomainSuffixMatcher
             Message: $"Not Found — {normalized} is not blocked by Enkrateia.");
     }
 
+    private static readonly char[] WindowTitleTokenDelimiters =
+    [
+        ' ', '\t', '\r', '\n', '|', '—', '–', '·', '•', '(', ')', '[', ']', '{', '}', '<', '>', '"', '\'', ',', ';', '!'
+    ];
+
+    private static readonly string[] KnownBrowserTitleSuffixes =
+    [
+        " - Google Chrome",
+        " — Mozilla Firefox",
+        " - Mozilla Firefox",
+        " - Microsoft​ Edge",
+        " - Microsoft Edge",
+        " - Brave",
+        " - Opera",
+        " - Vivaldi",
+        " — LibreWolf",
+        " - LibreWolf",
+        " — Waterfox",
+        " — Floorp",
+        " — Zen Browser",
+        " — Tor Browser",
+        " - Tor Browser",
+        " — Mullvad Browser",
+        " - Chromium",
+        " - Ungoogled Chromium",
+        " - Thorium",
+        " - Pale Moon",
+        " - DuckDuckGo"
+    ];
+
+    public static bool IsLikelyBrowserWindowTitle(string? windowTitle)
+    {
+        if (string.IsNullOrWhiteSpace(windowTitle))
+        {
+            return false;
+        }
+
+        foreach (string suffix in KnownBrowserTitleSuffixes)
+        {
+            if (windowTitle.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+                windowTitle.Contains(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Strict token/domain-boundary fallback for portable browsers or browsers with UI Automation disabled.
+    /// Extracts explicit domain/URL tokens from a window title and matches them against the allowlist,
+    /// 24/7 permanent blocklist, and active session blocklist with zero false positives on normal prose.
+    /// </summary>
+    public DomainBlockReason MatchWindowTitle(string? windowTitle, out string matchedHost)
+    {
+        matchedHost = string.Empty;
+        if (string.IsNullOrWhiteSpace(windowTitle))
+        {
+            return DomainBlockReason.NotBlocked;
+        }
+
+        string[] tokens = windowTitle.Split(WindowTitleTokenDelimiters, StringSplitOptions.RemoveEmptyEntries);
+        foreach (string rawToken in tokens)
+        {
+            string token = rawToken.Trim('-', ':', '.', '/', '\\');
+            if (token.Length < 4 || !token.Contains('.', StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!TryExtractHostFromAddressBar(token, out string host))
+            {
+                continue;
+            }
+
+            DomainBlockReason reason = MatchHost(host);
+            if (reason != DomainBlockReason.NotBlocked)
+            {
+                matchedHost = host;
+                return reason;
+            }
+        }
+
+        return DomainBlockReason.NotBlocked;
+    }
+
     private static string? FindMatchedDomainOrParent(string normalizedHost, FrozenSet<string> domainSet)
     {
         if (domainSet.Count == 0 || string.IsNullOrWhiteSpace(normalizedHost))

@@ -52,6 +52,9 @@ public sealed class EnkrateiaCoordinator
     private string? _updateRepoUrl;
     private int _wakeUpDormancyMinutes = DormancyStateTracker.DefaultDormancyThresholdMinutes;
     private WakeUpGateSettings _wakeUpGateSettings = new();
+    private readonly DailySkipQuotaTracker _dailySkipQuotaTracker = new();
+    private readonly ICheckpointKeyProtector? _checkpointKeyProtector;
+    private SessionMode _lastStartedSessionMode = SessionMode.Study;
 
     public EnkrateiaCoordinator(
         EnkrateiaPaths paths,
@@ -67,7 +70,8 @@ public sealed class EnkrateiaCoordinator
         IMonotonicClock clock,
         ILogger? logger = null,
         NewInstallDetector? newInstallDetector = null,
-        SelfMaintenanceService? maintenanceService = null)
+        SelfMaintenanceService? maintenanceService = null,
+        ICheckpointKeyProtector? checkpointKeyProtector = null)
     {
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
         _connectionFactory = connectionFactory ?? throw new ArgumentNullException(nameof(connectionFactory));
@@ -83,6 +87,7 @@ public sealed class EnkrateiaCoordinator
         _logger = logger;
         _newInstallDetector = newInstallDetector;
         _maintenanceService = maintenanceService;
+        _checkpointKeyProtector = checkpointKeyProtector;
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -128,6 +133,11 @@ public sealed class EnkrateiaCoordinator
                 {
                 }
             }
+
+            string? sealedSkipQuota = await _repository
+                .GetSettingAsync(DailySkipQuotaTracker.SealedQuotaSettingKey, cancellationToken)
+                .ConfigureAwait(false);
+            _dailySkipQuotaTracker.ImportSealedState(sealedSkipQuota, _checkpointKeyProtector);
 
             // 1. Always clear any stale session blocks on startup first, then enforce 24/7 Permanent Nuclear Blocklist!
             await _networkBlocker.ClearSessionDomainsAsync(cancellationToken).ConfigureAwait(false);
@@ -715,6 +725,56 @@ public sealed class EnkrateiaCoordinator
                     return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto(), DomainLookup: lookup);
                 }
 
+                case IpcCommandType.ConsumeWakeUpSkip:
+                {
+                    if (_stateMachine.CurrentState != EnforcementState.Idle)
+                    {
+                        return LockedError("Temporary skip is only available while Enkrateia is in IDLE.");
+                    }
+
+                    int reqMins = request.RequestedSkipMinutes ?? 30;
+                    DailySkipConsumeResult res = _dailySkipQuotaTracker.TryConsumeSkip(
+                        reqMins,
+                        _clock.UtcNow,
+                        DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime),
+                        _clock.ElapsedMilliseconds);
+
+                    if (!res.Allowed)
+                    {
+                        return new IpcResponseEnvelope(false, res.ErrorMessage, Status: GetCurrentStatusDto());
+                    }
+
+                    string sealedPayload = _dailySkipQuotaTracker.ExportSealedState(_checkpointKeyProtector);
+                    await _repository
+                        .SetSettingAsync(DailySkipQuotaTracker.SealedQuotaSettingKey, sealedPayload, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto());
+                }
+
+                case IpcCommandType.CheckWindowTitleBlocked:
+                {
+                    bool sessionActive = _stateMachine.CurrentState is EnforcementState.StudyLocked or EnforcementState.MatchGracePeriod;
+                    IReadOnlyList<DomainRule> sessionRules = await _repository
+                        .GetDomainRulesAsync(AppCategoryTier.SocialEntertainment, cancellationToken)
+                        .ConfigureAwait(false);
+                    _domainLookupMatcher.UpdateSessionDomains(
+                        sessionRules.Where(d => d.IsEnabled).Select(d => d.Domain),
+                        sessionActive);
+
+                    DomainBlockReason reason = _domainLookupMatcher.MatchWindowTitle(request.WindowTitleToCheck, out string matchedHost);
+                    bool blocked = reason != DomainBlockReason.NotBlocked;
+                    var lookup = new DomainLookupResult(
+                        IsValidInput: !string.IsNullOrWhiteSpace(request.WindowTitleToCheck),
+                        NormalizedDomain: matchedHost,
+                        IsBlocked: blocked,
+                        IsAllowlisted: false,
+                        MatchedRule: blocked ? matchedHost : null,
+                        Source: reason == DomainBlockReason.Permanent24x7Blocklist ? "Permanent24x7" : (reason == DomainBlockReason.SessionFocusBlocklist ? "Session" : "NotFound"),
+                        Message: blocked ? $"Blocked by Enkrateia ({matchedHost})" : "Allowed");
+                    return new IpcResponseEnvelope(true, null, Status: GetCurrentStatusDto(), DomainLookup: lookup);
+                }
+
                 default:
                     return new IpcResponseEnvelope(false, $"Unsupported IPC command: {request.Command}");
             }
@@ -991,10 +1051,23 @@ public sealed class EnkrateiaCoordinator
             await _repository.SaveEncryptedCheckpointAsync(cp, cancellationToken).ConfigureAwait(false);
         }
 
+        if (_stateMachine.ActivePlan is not null)
+        {
+            _lastStartedSessionMode = _stateMachine.ActivePlan.Mode;
+        }
+
         if (actions.HasFlag(EnforcementActionFlags.CompleteAndClearCheckpoint))
         {
             if (snapshot.PreviousState != EnforcementState.Idle)
             {
+                if (_dailySkipQuotaTracker.RecordCompletedSession(_lastStartedSessionMode))
+                {
+                    string sealedPayload = _dailySkipQuotaTracker.ExportSealedState(_checkpointKeyProtector);
+                    await _repository
+                        .SetSettingAsync(DailySkipQuotaTracker.SealedQuotaSettingKey, sealedPayload, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
                 PublishAlert(
                     UserAlertKind.SessionCompletedCleanly,
                     "Study Session completed cleanly! Session blocks removed; 24/7 permanent blocklist remains active.");
@@ -1065,6 +1138,11 @@ public sealed class EnkrateiaCoordinator
             ActiveSessionMode: _stateMachine.ActivePlan?.Mode,
             WakeUpDormancyMinutes: _wakeUpDormancyMinutes,
             CurrentAppVersion: GitHubReleaseUpdater.CurrentAppVersion,
-            WakeUpGateSettings: _wakeUpGateSettings);
+            WakeUpGateSettings: _wakeUpGateSettings,
+            DailySkipQuota: _dailySkipQuotaTracker.Evaluate(
+                _clock.UtcNow,
+                DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime),
+                _clock.ElapsedMilliseconds),
+            IsTorShieldActive: true);
     }
 }

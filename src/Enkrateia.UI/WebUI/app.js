@@ -30,6 +30,7 @@
       $('updateProgressFill').style.width = `${pct}%`;
       $('updateProgressLabel').textContent = msg.payload?.status || `Downloading (${pct}%)...`;
     } else if (msg.type === 'showWakeUpGate') {
+      syncWebWakeUpGateSkipUi(msg.payload?.dailySkipQuota || state.status?.dailySkipQuota);
       $('gateSkipPanel').classList.add('hidden');
       $('wakeUpGateModal').classList.remove('hidden');
     }
@@ -376,9 +377,10 @@
 
     // Permanent shield & Valorant
     $('dashPermCount').textContent = `${(s.permanentBlockedDomainCount || 0).toLocaleString()} domains`;
+    const torTag = s.isTorShieldActive !== false ? ' • Tor Shield Active • VPNs Untouched' : '';
     $('dashSinkholeText').textContent = s.isLocalDnsSinkholeActive
-      ? 'Active 24/7 via Dual-Stack Local DNS Sinkhole (127.0.0.1 & [::1]:53) + VPN-Proof Browser Guard.'
-      : 'Active 24/7 via Managed Hosts + VPN-Proof Browser Guard.';
+      ? `Active 24/7 via Dual-Stack Local DNS Sinkhole (127.0.0.1 & [::1]:53) + VPN-Proof Browser Guard${torTag}.`
+      : `Active 24/7 via Managed Hosts + VPN-Proof Browser Guard${torTag}.`;
 
     const valSt = String(s.valorantState || 'notrunning').toLowerCase();
     $('dashValorantState').textContent =
@@ -432,6 +434,25 @@
       $('wuMediaStatus').textContent = tel.isMediaPlaying
         ? 'Audio/Video Playing — Idle Timer Paused'
         : (wgs.pauseIdleDuringMediaPlayback ? 'No active audio — idle timer counting' : 'Media guard disabled');
+    }
+    const skipQuota = s.dailySkipQuota;
+    const skipStatusEl = $('wuSkipQuotaStatus');
+    if (skipStatusEl) {
+      if (!skipQuota || skipQuota.canSkipToday) {
+        const maxSkips = skipQuota?.maxSkipsPerDay || 1;
+        const used = skipQuota?.skipsUsedToday || 0;
+        const rem = Math.max(0, maxSkips - used);
+        skipStatusEl.textContent = `${rem}/${maxSkips} remaining today (max ${skipQuota?.maxSkipMinutes || 60}m)`;
+        skipStatusEl.style.color = '#6EE7B7';
+      } else {
+        skipStatusEl.textContent = skipQuota.requiresCompletedFocusSession
+          ? '0/1 used today — complete Study/Work + next day to reset'
+          : '0/1 used today';
+        skipStatusEl.style.color = '#FCD34D';
+      }
+    }
+    if (!$('wakeUpGateModal').classList.contains('hidden')) {
+      syncWebWakeUpGateSkipUi(skipQuota);
     }
     const armedBadge = $('wuArmedBadge');
     if (!isIdle) {
@@ -1206,6 +1227,21 @@
   });
 
   // Shared Wake-Up Intent Gate Modal handlers (Linux Photino parity)
+  function syncWebWakeUpGateSkipUi(quota) {
+    const btn = $('gateBtnSkipToggle');
+    const panel = $('gateSkipPanel');
+    const canSkip = !quota || quota.canSkipToday !== false;
+    btn.disabled = !canSkip;
+    if (canSkip) {
+      const maxSkips = quota?.maxSkipsPerDay || 1;
+      const rem = Math.max(0, maxSkips - (quota?.skipsUsedToday || 0));
+      btn.textContent = `Temporary Skip (${rem} remaining today • max ${quota?.maxSkipMinutes || 60}m)`;
+    } else {
+      btn.textContent = quota?.blockedReason || 'Daily skip already used — choose Study, Work, or Timed Gaming to continue.';
+      panel.classList.add('hidden');
+    }
+  }
+
   async function resolveWebWakeUpGate(choice, skipMinutes) {
     $('wakeUpGateModal').classList.add('hidden');
     try {
@@ -1215,13 +1251,16 @@
   $('gateBtnStudy').onclick = () => resolveWebWakeUpGate('study', 0);
   $('gateBtnWork').onclick = () => resolveWebWakeUpGate('work', 0);
   $('gateBtnGaming').onclick = () => resolveWebWakeUpGate('gaming', 0);
-  $('gateBtnSkipToggle').onclick = () => $('gateSkipPanel').classList.toggle('hidden');
+  $('gateBtnSkipToggle').onclick = () => {
+    if ($('gateBtnSkipToggle').disabled) return;
+    $('gateSkipPanel').classList.toggle('hidden');
+  };
   $('gateSkipSlider').addEventListener('input', (e) => {
-    const mins = Math.max(15, Math.min(90, parseInt(e.target.value, 10) || 30));
+    const mins = Math.max(15, Math.min(60, parseInt(e.target.value, 10) || 30));
     $('gateSkipVal').textContent = formatMinsHuman(mins);
   });
   $('gateBtnConfirmSkip').onclick = () => {
-    const mins = Math.max(15, Math.min(90, parseInt($('gateSkipSlider').value, 10) || 30));
+    const mins = Math.max(15, Math.min(60, parseInt($('gateSkipSlider').value, 10) || 30));
     resolveWebWakeUpGate('skip', mins);
   };
 

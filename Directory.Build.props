@@ -7,6 +7,6 @@
     <RollForward>Major</RollForward>
     <Authors>Enkrateia Systems</Authors>
     <Product>Enkrateia Self-Control &amp; Enforcement System</Product>
-    <Version>3.3.1</Version>
+    <Version>3.4.0</Version>
   </PropertyGroup>
 </Project>
